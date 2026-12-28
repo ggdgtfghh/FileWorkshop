@@ -1,0 +1,63 @@
+文件工坊（FileLab）第三方组件许可声明
+
+本应用静态链接了以下开源组件：
+
+------------------------------------------------------------------------------
+1. libarchive 3.7.4
+   License: BSD-2-Clause
+
+Copyright (c) 2003-2018 Tim Kientzle
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR(S) ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR(S) BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------
+2. liblzma / XZ Utils 5.4.6
+   License: Public Domain
+
+liblzma (XZ Utils) is in the public domain. Some files in XZ Utils may be
+covered by other licenses; see the COPYING file in the XZ Utils 5.4.6 source
+distribution for details.
+
+Project: https://tukaani.org/xz/
+
+------------------------------------------------------------------------------
+3. 7-Zip 24.09（7zr 提取核心，仅用于带密码的 .7z）
+   License: GNU LGPL v2.1 or later，部分文件带 unRAR license restriction
+   Copyright (C) 1999-2024 Igor Pavlov
+
+   This library is free software; you can redistribute it and/or modify it
+   under the terms of the GNU Lesser General Public License as published by
+   the Free Software Foundation; either version 2.1 of the License, or (at
+   your option) any later version.
+
+   This library is distributed in the hope that it will be useful, but WITHOUT
+   ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+   FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
+   License for more details.
+
+   完整许可证文本见 THIRD_PARTY_LICENSES/7-Zip_License.txt，unRAR 限制见
+   THIRD_PARTY_LICENSES/7-Zip_unRAR_License.txt。
+   项目地址：https://www.7-zip.org/  源码：https://github.com/ip7z/7zip
+
+------------------------------------------------------------------------------
+4. zlib / libc++ / iOS 系统框架
+   分别遵循其各自的开源许可证与 Apple SDK 许可条款，本项目未修改或单独分发其源码。
