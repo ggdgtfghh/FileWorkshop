@@ -38,9 +38,9 @@
 
 ## 构建说明
 
-完整源码见 [Releases](https://github.com/ggdgtfghh/FileWorkshop/releases) 中的源码压缩包，解压后为 `src/` 目录，纯 Objective-C + C，无 Storyboard、无第三方 UI 框架。
+源码位于 `src/`，为纯 Objective-C + C，无 Storyboard、无第三方 UI 框架；[Releases](https://github.com/ggdgtfghh/FileWorkshop/releases) 中也提供源码压缩包。
 
-源码包内 `src/` 主要文件：
+主要文件：
 
 ```text
 src/main.m          UIKit 界面与全部功能逻辑
@@ -60,7 +60,7 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 - 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
 - 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
 
-可将解压出的 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译。Release 包需要按自己的签名方式重新签名。
+可将 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译。Release 包需要按自己的签名方式重新签名。
 
 ## 已知限制
 
