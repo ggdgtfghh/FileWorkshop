@@ -52,3 +52,44 @@ src/fw_7zr.cpp      7-Zip 24.09 提取核心桥接（带密码的 .7z）
 src/fw_arsc.*       resources.arsc 解析与重写
 src/fw_dex.*        classes.dex 解析与编辑
 src/fw_axml.*       二进制 XML 解析、注释化与重建
+```
+
+依赖：
+
+- iOS 14.0+ SDK，arm64
+- 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
+- 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
+
+可将解压出的 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译。Release 包需要按自己的签名方式重新签名。
+
+## 已知限制
+
+- 压缩包中的软链接在解压再重打包后可能丢失或变成普通文件，少数包含软链接的 IPA 会受影响。
+- APK / IPA 修改并重新打包后原签名失效，需要重新签名。
+- APK 签名密钥按设备独立生成；重置密钥或更换设备后签名身份会变化，用旧密钥签过的 APK 无法直接用新密钥覆盖安装。
+- APK 签名功能只负责生成签名，不保证修改后的 APK 一定能在所有 Android 版本/机型上运行。
+- 本项目仅处理本地文件，升级或重装前建议自行备份重要数据。
+
+## 开源许可证
+
+本项目源码基于 MIT License 开源，详见 [LICENSE.txt](LICENSE.txt)。
+
+第三方组件：
+
+- libarchive 3.7.4 — BSD-2-Clause
+- liblzma / XZ Utils — public domain
+- 7-Zip 24.09 — LGPL-2.1+（部分文件带 unRAR 限制），用于加密 7z 解压
+
+完整声明见 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)。
+
+## 反馈与联系
+
+开发者邮箱：`2388890868@qq.com`（设置页可点击复制）
+
+欢迎通过 Issues 反馈 bug、提出建议或提交 Pull Request。
+
+## 免责声明
+
+- 本软件按“现状”提供，作者不对数据丢失、文件损坏、设备异常或签名失败承担责任，请自行备份重要文件。
+- 请仅对自己拥有版权或已获得授权的 APK 进行签名、修改和分发；不要使用本工具制作、传播侵权、破解或恶意软件。
+- “Android”“Apple”“iPhone”“App Store”等商标归各自权利人所有，本项目与 Apple、Google 无关联。
