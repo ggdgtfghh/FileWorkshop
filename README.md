@@ -43,15 +43,30 @@
 主要文件：
 
 ```text
-src/main.m          UIKit 界面与全部功能逻辑
-src/fw_apksign.*    APK V1/V2/V3/V4 签名、本机自签 X.509 证书生成
-src/fw_crypto.*     SHA1/SHA256/HMAC/PBKDF2/AES/ZIP 加密
-src/fw_zip.*        ZIP 读写、重建、按名替换条目
-src/fw_archive.*    libarchive 封装（7z/rar/tar/gz/bz2/xz），加密 7z 转交 fw_7zr
-src/fw_7zr.cpp      7-Zip 24.09 提取核心桥接（带密码的 .7z）
-src/fw_arsc.*       resources.arsc 解析与重写
-src/fw_dex.*        classes.dex 解析与编辑
-src/fw_axml.*       二进制 XML 解析、注释化与重建
+src/FWCommon.h                   共享声明：主题、文件类型、辅助函数与各界面类接口
+src/FWSupport.m                  主题、文件类型识别、图标提取、ZIP/签名辅助函数
+src/FWUIComponents.m             HUD、操作面板、图片预览、音视频播放器、文件单元格
+src/FWRootViewController.m       主文件浏览器
+src/FWARSCViewController.m       resources.arsc 资源编辑器
+src/FWDexViewController.m        classes.dex 编辑器
+src/FWAxmlViewController.m       二进制 AndroidManifest.xml 编辑器
+src/FWHexViewController.m        十六进制编辑器
+src/FWTextViewController.m       文本编辑器
+src/FWSearchSupport.m            搜索高亮与搜索结果条
+src/FWSignViewController.m       APK V1–V4 签名界面与本机签名密钥
+src/FWAPKBrowserViewController.m  APK 内部目录浏览与包内编辑
+src/FWToolsViewController.m      工具页
+src/FWSettingsViewController.m   设置页
+src/AppDelegate.m                应用入口与主题切换
+src/main.m                       main() 入口
+src/fw_apksign.*                 APK V1/V2/V3/V4 签名、本机自签 X.509 证书生成
+src/fw_crypto.*                  SHA1/SHA256/HMAC/PBKDF2/AES/ZIP 加密
+src/fw_zip.*                     ZIP 读写、重建、按名替换条目
+src/fw_archive.*                 libarchive 封装（7z/rar/tar/gz/bz2/xz），加密 7z 转交 fw_7zr
+src/fw_7zr.cpp                   7-Zip 24.09 提取核心桥接（带密码的 .7z）
+src/fw_arsc.*                    resources.arsc 解析与重写
+src/fw_dex.*                     classes.dex 解析与编辑
+src/fw_axml.*                    二进制 XML 解析、注释化与重建
 ```
 
 依赖：
@@ -59,8 +74,14 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 - iOS 14.0+ SDK，arm64
 - 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
 - 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
+- 工程配置：[XcodeGen](https://github.com/yonaskolb/XcodeGen)（`project.yml`）
 
-可将 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译。Release 包需要按自己的签名方式重新签名。
+在 macOS 上构建：
+
+1. 按 `ThirdParty/README.md` 编译并放入 `libarchive.a`、`liblzma.a`、`lib7zr.a` 及对应头文件。
+2. 安装 XcodeGen：`brew install xcodegen`。
+3. 在仓库根目录执行 `xcodegen generate`，打开生成的 `FileWorkshop.xcodeproj`，选择 arm64 真机编译。
+4. Release 包需要按自己的签名方式重新签名。
 
 ## 已知限制
 
