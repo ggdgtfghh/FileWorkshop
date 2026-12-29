@@ -26,17 +26,29 @@ targets:
       - path: src
         excludes:
           - "Info.plist"
+      - path: Resources
     info:
       path: src/Info.plist
       properties:
+        CFBundleDevelopmentRegion: zh_CN
         CFBundleDisplayName: 文件工坊
         CFBundleName: 文件工坊
-        CFBundleShortVersionString: "2.0.34"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "2.0.35"
+        CFBundleVersion: "2035"
+        CFBundleLocalizations:
+          - zh-Hans
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles:
+              - Icon
         LSRequiresIPhoneOS: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
@@ -46,8 +58,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.filelab
         PRODUCT_NAME: FileWorkshop
-        MARKETING_VERSION: "2.0.34"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "2.0.35"
+        CURRENT_PROJECT_VERSION: "2035"
         CODE_SIGN_STYLE: Automatic
         LIBRARY_SEARCH_PATHS:
           - "$(inherited)"
