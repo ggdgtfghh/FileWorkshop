@@ -26,6 +26,18 @@
 - **三套界面风格**：默认 UI（蓝色渐变顶栏）、OUI（浅色简约卡片）、JSON UI（深色代码终端风）。
 - **完全离线**：不申请网络权限，不包含统计、广告、账号或云端上传逻辑。
 
+## 界面截图
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/default-ui.jpg" width="250" alt="默认 UI"><br><b>默认 UI</b> · 蓝色渐变顶栏</td>
+<td align="center"><img src="docs/screenshots/oui-ui.jpg" width="250" alt="OUI"><br><b>OUI</b> · 浅色简约卡片</td>
+<td align="center"><img src="docs/screenshots/json-ui.jpg" width="250" alt="JSON UI"><br><b>JSON UI</b> · 深色代码终端风</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/settings.jpg" width="250" alt="设置页"><br><sub>设置页：三套界面风格随时切换</sub></p>
+
 ## 安装说明
 
 本项目不通过 App Store 分发，Releases 中提供的 IPA 为本地构建版本，**未使用 Apple 开发者证书签名**。
