@@ -1,0 +1,76 @@
+name: FileWorkshop
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "14.0"
+  createIntermediateGroups: true
+  minimumXcodeGenVersion: "2.35.0"
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CLANG_ENABLE_OBJC_ARC: YES
+    CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"
+    CLANG_CXX_LIBRARY: "libc++"
+    ENABLE_BITCODE: NO
+
+targets:
+  FileWorkshop:
+    type: application
+    platform: iOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: src
+        excludes:
+          - "Info.plist"
+    info:
+      path: src/Info.plist
+      properties:
+        CFBundleDisplayName: 文件工坊
+        CFBundleName: 文件工坊
+        CFBundleShortVersionString: "2.0.34"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.filelab
+        PRODUCT_NAME: FileWorkshop
+        MARKETING_VERSION: "2.0.34"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/ThirdParty/lib"
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/ThirdParty/include"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-larchive"
+          - "-llzma"
+          - "-l7zr"
+          - "-lz"
+          - "-lc++"
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: QuartzCore.framework
+      - sdk: CoreGraphics.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreMedia.framework
+      - sdk: AudioToolbox.framework
+      - sdk: MobileCoreServices.framework
+      - sdk: UniformTypeIdentifiers.framework
+      - sdk: Security.framework
+      - sdk: ImageIO.framework
