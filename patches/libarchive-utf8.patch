@@ -1,0 +1,15 @@
+--- a/libarchive/archive_string.c
++++ b/libarchive/archive_string.c
+@@ -423,8 +423,10 @@
+ default_iconv_charset(const char *charset) {
+ 	if (charset != NULL && charset[0] != '\0')
+ 		return charset;
+-#if HAVE_LOCALE_CHARSET && !defined(__APPLE__)
+-	/* locale_charset() is broken on Mac OS */
++#if defined(__APPLE__) || defined(FW_FORCE_UTF8)
++	/* 手机上默认语言环境是 "C"，中文名会转换失败；固定按 UTF-8 */
++	return "UTF-8";
++#elif HAVE_LOCALE_CHARSET
+ 	return locale_charset();
+ #elif HAVE_NL_LANGINFO
+ 	return nl_langinfo(CODESET);

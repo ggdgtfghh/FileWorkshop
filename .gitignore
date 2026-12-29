@@ -1,7 +1,6 @@
-.DS_Store
-DerivedData/
 build/
-*.xcodeproj/
-xcuserdata/
-
-ThirdParty/.build/
+*.ipa
+*.p12
+*.mobileprovision
+*.pem
+*.key
