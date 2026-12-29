@@ -33,8 +33,8 @@ targets:
         CFBundleDevelopmentRegion: zh_CN
         CFBundleDisplayName: 文件工坊
         CFBundleName: 文件工坊
-        CFBundleShortVersionString: "2.0.35"
-        CFBundleVersion: "2035"
+        CFBundleShortVersionString: "2.0.36"
+        CFBundleVersion: "2036"
         CFBundleLocalizations:
           - zh-Hans
         CFBundleIcons:
@@ -58,8 +58,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.filelab
         PRODUCT_NAME: FileWorkshop
-        MARKETING_VERSION: "2.0.35"
-        CURRENT_PROJECT_VERSION: "2035"
+        MARKETING_VERSION: "2.0.36"
+        CURRENT_PROJECT_VERSION: "2036"
         CODE_SIGN_STYLE: Automatic
         LIBRARY_SEARCH_PATHS:
           - "$(inherited)"
