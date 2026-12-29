@@ -54,8 +54,8 @@ Project: https://tukaani.org/xz/
    FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
    License for more details.
 
-   完整许可证文本见 THIRD_PARTY_LICENSES/7-Zip_License.txt，unRAR 限制见
-   THIRD_PARTY_LICENSES/7-Zip_unRAR_License.txt。
+   完整许可证文本见本文件后面的“=== 7-Zip License ===”部分，unRAR 限制见
+   本文件末尾的“unRAR license restriction”部分。
    项目地址：https://www.7-zip.org/  源码：https://github.com/ip7z/7zip
 
 ------------------------------------------------------------------------------

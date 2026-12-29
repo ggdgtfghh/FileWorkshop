@@ -58,7 +58,7 @@ app() {
   clang++ $F -nostdinc++ -isystem "$CXXH" -D_LIBCPP_DISABLE_AVAILABILITY -O2 -c "$ROOT/src/fw_7zr.cpp" -o "$O/fw_7zr.o"
   local fw=""; for n in UIKit Foundation CoreFoundation QuartzCore CoreGraphics MobileCoreServices UniformTypeIdentifiers Security AVFoundation AVFAudio CoreMedia AudioToolbox ImageIO; do fw="$fw -framework $n"; done
   clang++ $F -fuse-ld=lld -nostdlib++ -fobjc-arc "$O"/*.o "$B"/7zip-24.09/CPP/7zip/Bundles/Alone7z/o/*.o "$B/la/libarchive/libarchive.a" "$B/xz/liblzma.a" "$B/bz/libbz2.a" -lz -lc++ $fw -o "$A/Files"
-  # 自检：缺少 7z 解码/解密模块或中文名补丁时直接失败（2.0.35 就是这样坏掉的）
+  # 自检：缺少 7z 解码/解密模块或中文名补丁时直接失败
   local NM="$(command -v llvm-nm-18 || command -v llvm-nm)"; "$NM" "$A/Files" > "$B/symbols.txt"
   for k in __GLOBAL__sub_I_7zRegister __GLOBAL__sub_I_7zAesRegister __GLOBAL__sub_I_Lzma2Register __GLOBAL__sub_I_MyAesReg __GLOBAL__sub_I_Sha256Reg; do
     grep -q "$k" "$B/symbols.txt" || { echo "自检失败: 缺少 $k（7-Zip 目标文件要直接链接，不要打成静态库）"; exit 1; }

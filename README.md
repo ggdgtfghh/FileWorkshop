@@ -59,12 +59,13 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 
 - iOS 14.0+ SDK，arm64
 - 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
-- 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
+- 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、bzip2 1.0.8（BSD-like）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
 
-可将 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译。Release 包需要按自己的签名方式重新签名。
+也可以将 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译；或按文末步骤在 Ubuntu 24.04 上运行 `./build.sh` 一键构建。Release 包需要按自己的签名方式重新签名。
 
 ## 已知限制
 
+- 单独的 `.gz` 文件暂时无法直接打开。
 - 压缩包中的软链接在解压再重打包后可能丢失或变成普通文件，少数包含软链接的 IPA 会受影响。
 - APK / IPA 修改并重新打包后原签名失效，需要重新签名。
 - APK 签名密钥按设备独立生成；重置密钥或更换设备后签名身份会变化，用旧密钥签过的 APK 无法直接用新密钥覆盖安装。
@@ -98,7 +99,7 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 ## 从源码编译（Ubuntu 24.04）
 
 ```bash
-sudo apt install clang lld llvm libc++-18-dev cmake make curl git zip
+sudo apt install clang lld llvm libc++-18-dev cmake make curl git zip patch
 ./build.sh
 ```
 
