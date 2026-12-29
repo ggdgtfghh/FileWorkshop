@@ -79,6 +79,7 @@ src/fw_7zr.cpp                   7-Zip 24.09 提取核心桥接（带密码的 .
 src/fw_arsc.*                    resources.arsc 解析与重写
 src/fw_dex.*                     classes.dex 解析与编辑
 src/fw_axml.*                    二进制 XML 解析、注释化与重建
+scripts/build_thirdparty.sh      一键交叉编译第三方静态库（libarchive / XZ / 7-Zip）
 ```
 
 依赖：
@@ -90,7 +91,7 @@ src/fw_axml.*                    二进制 XML 解析、注释化与重建
 
 在 macOS 上构建：
 
-1. 按 `ThirdParty/README.md` 编译并放入 `libarchive.a`、`liblzma.a`、`lib7zr.a` 及对应头文件。
+1. 在 macOS 仓库根目录执行 `./scripts/build_thirdparty.sh`，脚本会自动下载并编译 `libarchive.a`、`liblzma.a`、`lib7zr.a` 及对应头文件到 `ThirdParty/lib`、`ThirdParty/include`。
 2. 安装 XcodeGen：`brew install xcodegen`。
 3. 在仓库根目录执行 `xcodegen generate`，打开生成的 `FileWorkshop.xcodeproj`，选择 arm64 真机编译。
 4. Release 包需要按自己的签名方式重新签名。
