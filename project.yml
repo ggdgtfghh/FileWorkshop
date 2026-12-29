@@ -61,12 +61,14 @@ targets:
           - "-llzma"
           - "-l7zr"
           - "-lz"
+          - "-lbz2"
           - "-lc++"
     dependencies:
       - sdk: UIKit.framework
       - sdk: Foundation.framework
       - sdk: QuartzCore.framework
       - sdk: CoreGraphics.framework
+      - sdk: CoreFoundation.framework
       - sdk: AVFoundation.framework
       - sdk: CoreMedia.framework
       - sdk: AudioToolbox.framework

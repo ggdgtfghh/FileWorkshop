@@ -85,7 +85,7 @@ src/fw_axml.*                    二进制 XML 解析、注释化与重建
 
 - iOS 14.0+ SDK，arm64
 - 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
-- 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
+- 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、bzip2、libc++
 - 工程配置：[XcodeGen](https://github.com/yonaskolb/XcodeGen)（`project.yml`）
 
 在 macOS 上构建：
