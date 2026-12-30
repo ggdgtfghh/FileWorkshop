@@ -190,6 +190,26 @@ static BOOL FWFHeadIs(NSString *path, const uint8_t *sig, size_t n) {
     uint8_t b[16] = {0}; size_t r = fread(b, 1, n, f); fclose(f);
     return r >= n && memcmp(b, sig, n) == 0;
 }
+/* 选择文件夹用的文档选择器：不能直接用全局常量 UTTypeFolder（新版系统上可能为 nil，放进 @[ ] 会直接抛异常闪退），
+   改用 typeWithIdentifier 取类型并判空；万一初始化失败或抛异常，退回旧接口的 Import 模式兜底 */
+static UIDocumentPickerViewController *FWMakeFolderPicker(id delegate) {
+    UIDocumentPickerViewController *dp = nil;
+    if (@available(iOS 14.0, *)) {
+        @try {
+            Class utc = NSClassFromString(@"UTType");
+            UTType *ft = nil;
+            if (utc) {
+                ft = [UTType typeWithIdentifier:@"public.folder"];
+                if (!ft) ft = [UTType typeWithIdentifier:@"public.directory"];
+            }
+            if (ft) dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ft] asCopy:YES];
+        } @catch (NSException *e) { dp = nil; }
+    }
+    if (!dp) dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.folder"] inMode:UIDocumentPickerModeImport];
+    dp.delegate = delegate;
+    dp.allowsMultipleSelection = YES;
+    return dp;
+}
 static BOOL FWIsZipMagic(NSString *path) {
     uint8_t b[4] = {0}; FILE *f = fopen(path.fileSystemRepresentation, "rb"); if (!f) return NO;
     size_t n = fread(b, 1, 4, f); fclose(f);
@@ -2074,9 +2094,8 @@ static NSString *FWMediaTimeString(double sec) {
 }
 - (void)importFolder {
     self.importFolderOnly = YES;
-    /* 旧接口 Open 模式会把文件夹当“可进入的目录”从而无法选中文件夹本身；改用 iOS 14+ 的 UTTypeFolder + asCopy，文件夹可直接点选，系统会拷贝一份返回 */
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:YES];
-    dp.delegate = self; dp.allowsMultipleSelection = YES;
+    /* 旧接口 Open 模式会把文件夹当“可进入的目录”从而无法选中文件夹本身；改用 iOS 14+ 的文件夹类型 + asCopy，文件夹可直接点选，系统会拷贝一份返回 */
+    UIDocumentPickerViewController *dp = FWMakeFolderPicker(self);
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
@@ -5240,9 +5259,8 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)importFolder {
-    /* 使用 UTTypeFolder + asCopy，否则 Open 模式下文件夹只能进入、无法被选中 */
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:YES];
-    dp.delegate = self; dp.allowsMultipleSelection = YES;
+    /* 使用文件夹类型 + asCopy，否则 Open 模式下文件夹只能进入、无法被选中 */
+    UIDocumentPickerViewController *dp = FWMakeFolderPicker(self);
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
@@ -6201,7 +6219,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.41"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.42"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {
