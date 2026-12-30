@@ -2362,8 +2362,12 @@ static NSString *FWMediaTimeString(double sec) {
     [FWHud show:@"正在解压…"];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         char err[512] = {0}; int count = 0, r = 0;
-        if (FWIsZipMagic(path)) r = fw_zip_extract_all(path.fileSystemRepresentation, dest.fileSystemRepresentation, pwd.UTF8String ?: "", &count, err, sizeof(err));
-        else r = fw_archive_extract(path.fileSystemRepresentation, dest.fileSystemRepresentation, pwd.UTF8String ?: "", &count, err, sizeof(err));
+        /* 后缀优先：.zip/.apk/.jar/.apks/.xapk 一律先按 ZIP 解，即使文件开头是别的内容（如 7z/PDF 后面追加 ZIP 的“改后缀变身”文件） */
+        NSString *low = path.lowercaseString;
+        BOOL zipExt = [low hasSuffix:@".zip"] || [low hasSuffix:@".apk"] || [low hasSuffix:@".jar"] || [low hasSuffix:@".apks"] || [low hasSuffix:@".xapk"];
+        if (zipExt || FWIsZipMagic(path)) r = fw_zip_extract_all(path.fileSystemRepresentation, dest.fileSystemRepresentation, pwd.UTF8String ?: "", &count, err, sizeof(err));
+        if (r != 0 && (zipExt && !FWIsZipMagic(path))) { err[0] = 0; count = 0; r = fw_archive_extract(path.fileSystemRepresentation, dest.fileSystemRepresentation, pwd.UTF8String ?: "", &count, err, sizeof(err)); }
+        if (r != 0 && !zipExt) { err[0] = 0; count = 0; r = fw_archive_extract(path.fileSystemRepresentation, dest.fileSystemRepresentation, pwd.UTF8String ?: "", &count, err, sizeof(err)); }
         if (r != 0) [[NSFileManager defaultManager] removeItemAtPath:dest error:nil]; /* 解压失败不留下半成品目录 */
         NSString *errMsg = [NSString stringWithUTF8String:err] ?: @"密码错误或格式不支持";
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -5568,8 +5572,10 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
                 } else {
                     char err[512] = {0}; int count = 0, r = 0;
                     NSString *pw = pwd ?: @"";
-                    if (FWIsZipMagic(tmpArchive)) r = fw_zip_extract_all(tmpArchive.fileSystemRepresentation, tmpOut.fileSystemRepresentation, pw.UTF8String, &count, err, sizeof(err));
-                    else r = fw_archive_extract(tmpArchive.fileSystemRepresentation, tmpOut.fileSystemRepresentation, pw.UTF8String, &count, err, sizeof(err));
+                    NSString *elow = entryFull.lowercaseString;
+                    BOOL entryZipExt = [elow hasSuffix:@".zip"] || [elow hasSuffix:@".apk"] || [elow hasSuffix:@".jar"] || [elow hasSuffix:@".apks"] || [elow hasSuffix:@".xapk"];
+                    if (entryZipExt || FWIsZipMagic(tmpArchive)) r = fw_zip_extract_all(tmpArchive.fileSystemRepresentation, tmpOut.fileSystemRepresentation, pw.UTF8String, &count, err, sizeof(err));
+                    if (r != 0 && (entryZipExt || FWIsZipMagic(tmpArchive))) { err[0] = 0; count = 0; r = fw_archive_extract(tmpArchive.fileSystemRepresentation, tmpOut.fileSystemRepresentation, pw.UTF8String, &count, err, sizeof(err)); }
                     if (r != 0) {
                         errMsg = [NSString stringWithUTF8String:err] ?: @"解压失败";
                     } else {
@@ -6182,7 +6188,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.39"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.40"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {

@@ -4,7 +4,7 @@
 
 支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK 重新签名、图片/音乐/视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
 
-> 当前版本：v2.0.39  
+> 当前版本：v2.0.40  
 > 支持系统：iOS 14.0 及以上，arm64  
 > Bundle ID：`com.example.filelab`
 

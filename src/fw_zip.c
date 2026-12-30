@@ -102,10 +102,24 @@ int fw_zip_list(const char *zipPath, FWZipList **outList, char *err, size_t errs
     if (total == 0xffff || cdSize == 0xffffffffu || cdOff == 0xffffffffu) {
         free(tail); fclose(f); seterr(err, errsz, "暂不支持 ZIP64 格式"); return -1;
     }
+    /* 拼接/伪装文件（例如 7z、PDF 后面追加 ZIP，或改后缀的“多变身”文件）：EOCD 里记录的目录偏移是相对 ZIP 自身起点算的，
+       实际文件前面多了一段前缀，需要按 EOCD 实际位置把偏移补齐，否则会读到错误位置导致只解出前面那段或直接报损坏 */
+    uint64_t eocdAbs = (uint64_t)(fsz - (off_t)tailLen + eocd);
+    uint64_t prefixDelta = 0;
+    if (eocdAbs > (uint64_t)cdOff + (uint64_t)cdSize) prefixDelta = eocdAbs - ((uint64_t)cdOff + (uint64_t)cdSize);
     free(tail);
     if ((uint64_t)cdSize > (uint64_t)fsz) { fclose(f); seterr(err, errsz, "ZIP 目录损坏"); return -1; }
+    uint64_t realCdOff = (uint64_t)cdOff + prefixDelta;
+    if (total > 0) {
+        uint8_t sig[4] = {0};
+        if (realCdOff + cdSize > (uint64_t)fsz || read_at(f, realCdOff, sig, 4) != 0 || rd32(sig) != 0x02014b50u) {
+            /* 前缀推算不对时退回按原始偏移读一次，仍不对就报损坏 */
+            if (prefixDelta != 0 && (uint64_t)cdOff + cdSize <= (uint64_t)fsz && read_at(f, cdOff, sig, 4) == 0 && rd32(sig) == 0x02014b50u) { prefixDelta = 0; realCdOff = cdOff; }
+            else { fclose(f); seterr(err, errsz, "ZIP 目录损坏"); return -1; }
+        }
+    }
     uint8_t *cd = (uint8_t *)malloc(cdSize + 1);
-    if (!cd || read_at(f, cdOff, cd, cdSize) != 0) { free(cd); fclose(f); seterr(err, errsz, "读取 ZIP 目录失败"); return -1; }
+    if (!cd || read_at(f, realCdOff, cd, cdSize) != 0) { free(cd); fclose(f); seterr(err, errsz, "读取 ZIP 目录失败"); return -1; }
     FWZipList *list = (FWZipList *)calloc(1, sizeof(FWZipList));
     list->entries = (FWZipEntry *)calloc(total ? total : 1, sizeof(FWZipEntry));
     size_t pos = 0;
@@ -147,6 +161,7 @@ int fw_zip_list(const char *zipPath, FWZipList **outList, char *err, size_t errs
     /* resolve data offsets */
     for (int i = 0; i < list->count; i++) {
         FWZipEntry *e = &list->entries[i];
+        e->local_off += prefixDelta;
         uint8_t lh[30];
         if (read_at(f, e->local_off, lh, 30) != 0 || rd32(lh) != 0x04034b50u) {
             fw_zip_list_free(list); fclose(f); seterr(err, errsz, "ZIP 本地文件头损坏"); return -1;
