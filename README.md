@@ -40,6 +40,20 @@
 
 <p align="center"><img src="docs/screenshots/settings.jpg" width="250" alt="设置页"><br><sub>设置页：三套界面风格随时切换</sub></p>
 
+## 功能截图
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/apk-browser.jpg" width="230" alt="APK 未解压直接浏览"><br><b>APK 未解压直接浏览</b><br><sub>点开安装包直接看内部目录</sub></td>
+<td align="center"><img src="docs/screenshots/apk-file-actions.jpg" width="230" alt="APK 内文件操作菜单"><br><b>APK 内文件操作</b><br><sub>二进制 XML 编辑、压缩为 ZIP、文本 / 十六进制编辑、重命名、删除、导出、分享</sub></td>
+<td align="center"><img src="docs/screenshots/apk-lib-dir.jpg" width="230" alt="APK 内 lib 目录"><br><b>APK 内目录浏览</b><br><sub>arm64-v8a / armeabi-v7a</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/apk-so-actions.jpg" width="230" alt=".so 文件操作菜单"><br><b>包内 .so 文件操作</b><br><sub>十六进制修改后直接写回原 APK，改完可重新签名</sub></td>
+<td align="center"><img src="docs/screenshots/hex-editor.jpg" width="230" alt="十六进制编辑器"><br><b>十六进制编辑器</b><br><sub>文本 / 十六进制搜索、回车跳转下一处、点行修改</sub></td>
+</tr>
+</table>
+
 ## 已知问题
 
 - **“导入文件夹”功能已在 v2.0.43 暂时移除**：该入口在部分系统上点按后会直接闪退，原因尚未完全定位，为避免影响其他功能先将其下线；预计在后续版本修复后恢复回归，届时会重新提供文件夹导入能力。
