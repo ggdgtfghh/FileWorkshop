@@ -2074,7 +2074,8 @@ static NSString *FWMediaTimeString(double sec) {
 }
 - (void)importFolder {
     self.importFolderOnly = YES;
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.folder"] inMode:UIDocumentPickerModeOpen];
+    /* 旧接口 Open 模式会把文件夹当“可进入的目录”从而无法选中文件夹本身；改用 iOS 14+ 的 UTTypeFolder + asCopy，文件夹可直接点选，系统会拷贝一份返回 */
+    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:YES];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
     [self presentViewController:dp animated:YES completion:nil];
 }
@@ -5227,7 +5228,8 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)importFolder {
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.folder"] inMode:UIDocumentPickerModeOpen];
+    /* 使用 UTTypeFolder + asCopy，否则 Open 模式下文件夹只能进入、无法被选中 */
+    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:YES];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
     [self presentViewController:dp animated:YES completion:nil];
 }
@@ -6180,7 +6182,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.38"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.39"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {
