@@ -1,6 +1,6 @@
 # 文件工坊（FileLab）
 
-一款纯原生 Objective-C / UIKit 编写的 **iPhone / iPad 本地文件管理器**，可以看作 iOS 上的「MT 管理器」平替：无需越狱，直接在手机上浏览和修改 APK / IPA、改 `AndroidManifest.xml` / `resources.arsc` / `classes.dex`、给 APK 重新签名、解压加密 ZIP / 7z。
+一款纯原生 Objective-C / UIKit **手搓的 iPhone / iPad 本地文件管理器**（个人自制的开源项目）：无需越狱，直接在手机上浏览和修改 APK / IPA、改 `AndroidManifest.xml` / `resources.arsc` / `classes.dex`、给 APK 重新签名、解压加密 ZIP / 7z。
 
 无账号、无广告、无联网请求，所有文件操作都在本机完成。支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK V1–V4 重签、PDF / 图片 / 音乐 / 视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
 
@@ -105,12 +105,12 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 
 ## 适合谁 / 搜索关键词
 
-- 想在 **不越狱的 iPhone / iPad** 上像 MT 管理器一样改 APK、改签名、拆包 / 回编译 APK 的人；
+- 想在 **不越狱的 iPhone / iPad** 上直接改 APK、改签名、拆包 / 回编译 APK 的人；
 - 需要处理 APK 二进制 XML、`resources.arsc`、DEX 字符串，或修改 IPA 内文件（plist、资源、可执行文件）的人；
 - 需要解压带密码的 ZIP / 7z（含加密文件名 `-mhe=on`）的人；
 - 想找一个离线、无广告、纯原生 UIKit 的 iOS 文件管理器 / 解压工具 / 十六进制编辑器的人。
 
-关键词：iOS 文件管理器、iPhone 解压软件、APK 编辑器、APK 签名工具、IPA 编辑器、IPA 修改、MT 管理器 iOS 替代、免越狱、侧载 / 自签、ZIP / 7z / RAR 解压、二进制 XML / ARSC / DEX 编辑、Objective-C UIKit。
+关键词：iOS 文件管理器、iPhone 解压软件、APK 编辑器、APK 签名工具、IPA 编辑器、IPA 修改、自制裁剪 / 手搓文件管理器、开源 iOS 应用、免越狱、侧载 / 自签、ZIP / 7z / RAR 解压、二进制 XML / ARSC / DEX 编辑、Objective-C UIKit。
 
 ## 开源许可证
 
