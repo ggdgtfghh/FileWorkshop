@@ -4,14 +4,14 @@
 
 支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK 重新签名、图片/音乐/视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
 
-> 当前版本：v2.0.36  
+> 当前版本：v2.0.37  
 > 支持系统：iOS 14.0 及以上，arm64  
 > Bundle ID：`com.example.filelab`
 
 ## 功能特性
 
 - **本地文件管理**：浏览 Documents 目录、搜索、导入文件/文件夹、新建文件/文件夹、重命名、删除、分享、查看文件详情。
-- **压缩与解压**：ZIP 压缩（可选 AES-256 加密）、解压 ZIP / 7Z / RAR / TAR / GZ / BZ2 / XZ；支持加密 ZIP 与加密 7Z（AES-256，含加密文件名 `-mhe=on`）。
+- **压缩与解压**：ZIP 压缩（可选 AES-256 加密）、解压 ZIP / 7Z / RAR / TAR / GZ / BZ2 / XZ（`jar`、`apks`、`xapk` 按压缩包处理）；支持加密 ZIP 与加密 7Z（AES-256，含加密文件名 `-mhe=on`）。
 - **APK 直接浏览与修改**：无需先解压即可进入 APK 内部目录，支持：
   - `AndroidManifest.xml` 等二进制 XML 自动注释与编辑；
   - `resources.arsc` 资源值查看与编辑；
@@ -22,7 +22,8 @@
 - **APK 签名**：支持 V1 / V2 / V3 / V4 任意组合签名，V4 会同时生成 `.idsig` 文件；签名完成后可直接分享。
 - **IPA 浏览**：主界面点击 IPA 可直接进入内部目录查看和修改，支持显示应用图标。
 - **图标识别**：APK 解析 Manifest 图标资源，IPA 解析 `Payload/*.app/Info.plist` 图标；没有图标的 APK 显示默认安卓机器人图标。
-- **预览与编辑**：图片、音频、视频预览，文本编辑器（带搜索），十六进制编辑器，二进制 XML 编辑器。
+- **预览与编辑**：图片、PDF、音频、视频预览，文本编辑器（带搜索），十六进制编辑器，二进制 XML 编辑器。
+- **按后缀判定文件类型**：优先按文件后缀决定操作菜单，后缀被去掉时读取重命名时记录在扩展属性里的原后缀，两者都没有才按文件头特征判断。
 - **本机签名密钥**：APK 签名密钥在每台设备首次签名时本机随机生成（RSA 2048），不再内置任何固定私钥；可在签名页查看证书 SHA-256 指纹/重置密钥。
 - **三套界面风格**：默认 UI（蓝色渐变顶栏）、OUI（浅色简约卡片）、JSON UI（深色代码终端风）。
 - **完全离线**：不申请网络权限，不包含统计、广告、账号或云端上传逻辑。
@@ -58,7 +59,7 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 依赖：
 
 - iOS 14.0+ SDK，arm64
-- 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、AVFoundation、CoreMedia、AudioToolbox、ImageIO
+- 系统框架：UIKit、Foundation、QuartzCore、CoreGraphics、MobileCoreServices、UniformTypeIdentifiers、Security、QuickLook、AVFoundation、CoreMedia、AudioToolbox、ImageIO
 - 静态库：libarchive 3.7.4（BSD-2-Clause）、liblzma / XZ Utils 5.4.6（public domain）、bzip2 1.0.8（BSD-like）、7-Zip 24.09 提取核心（LGPL-2.1+，含 unRAR 限制，用于加密 7z）、zlib、libc++
 
 也可以将 `src/` 下的文件加入 Xcode 工程，链接上述静态库和系统框架后编译；或按文末步骤在 Ubuntu 24.04 上运行 `./build.sh` 一键构建。Release 包需要按自己的签名方式重新签名。

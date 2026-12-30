@@ -1,3 +1,5 @@
+#import <QuickLook/QuickLook.h>
+#include <sys/xattr.h>
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <AVFoundation/AVFoundation.h>
@@ -142,6 +144,31 @@ static NSString *FWZipBaseName(NSString *name, BOOL isDir) {
     return name;
 }
 
+@interface FWPDFPreview : NSObject <QLPreviewControllerDataSource>
+@property (strong) NSURL *url;
++ (QLPreviewController *)controllerFor:(NSString *)path;
+@end
+@implementation FWPDFPreview
++ (QLPreviewController *)controllerFor:(NSString *)path {
+    static FWPDFPreview *src; src = [FWPDFPreview new];
+    // 复制成 .pdf 临时文件，去掉后缀的文件也能预览
+    NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:@"preview.pdf"];
+    [[NSFileManager defaultManager] removeItemAtPath:tmp error:nil];
+    [[NSFileManager defaultManager] copyItemAtPath:path toPath:tmp error:nil];
+    src.url = [NSURL fileURLWithPath:tmp];
+    QLPreviewController *q = [QLPreviewController new]; q.dataSource = src; return q;
+}
+- (NSInteger)numberOfPreviewItemsInPreviewController:(QLPreviewController *)c { return 1; }
+- (id<QLPreviewItem>)previewController:(QLPreviewController *)c previewItemAtIndex:(NSInteger)i { return self.url; }
+@end
+
+static NSString *FWSignNote(NSString *pkg) {
+    NSString *e = pkg.pathExtension.lowercaseString;
+    if ([e isEqualToString:@"apk"]) return @"（原 APK 签名已失效，请重新签名）";
+    if ([e isEqualToString:@"ipa"]) return @"（安装前需重新签名 IPA）";
+    return @"";
+}
+
 typedef NS_ENUM(NSInteger, FWFileKind) {
     FWFileKindFolder = 0,
     FWFileKindAPK,
@@ -154,7 +181,8 @@ typedef NS_ENUM(NSInteger, FWFileKind) {
     FWFileKindText,
     FWFileKindAudio,
     FWFileKindVideo,
-    FWFileKindOther
+    FWFileKindOther,
+    FWFileKindPDF
 };
 
 static BOOL FWFHeadIs(NSString *path, const uint8_t *sig, size_t n) {
@@ -535,20 +563,42 @@ static BOOL FWIsArchiveMagic(NSString *path) {
     return r == 5 && memcmp(b, "ustar", 5) == 0;
 }
 static NSString *FWExtLower(NSString *path) { return [[path pathExtension] lowercaseString]; }
+// 改名去掉后缀时，把原后缀记在文件的扩展属性里（随文件移动）
+#define FW_PREV_EXT "com.example.filelab.prevext"
+static void FWRememberExt(NSString *path) {
+    NSString *e = FWExtLower(path);
+    if (e.length) setxattr(path.fileSystemRepresentation, FW_PREV_EXT, e.UTF8String, strlen(e.UTF8String), 0, 0);
+}
+static NSString *FWEffectiveExt(NSString *path) {
+    NSString *e = FWExtLower(path);
+    if (e.length) return e;
+    char buf[32] = {0};
+    ssize_t n = getxattr(path.fileSystemRepresentation, FW_PREV_EXT, buf, sizeof buf - 1, 0, 0);
+    return n > 0 ? (@(buf) ?: @"") : @"";
+}
+// 处理方式以后缀为准；完全没有后缀（也没记录过）时才看文件内容
 static FWFileKind FWDetectKind(NSString *path, BOOL isDir) {
     if (isDir) return FWFileKindFolder;
-    NSString *ext = FWExtLower(path);
-    if (FWZipIsAPK(path) || [ext isEqualToString:@"apk"]) return FWFileKindAPK;
-    if (FWZipIsIPA(path) || [ext isEqualToString:@"ipa"]) return FWFileKindIPA;
-    if (FWIsArchiveMagic(path) || [@[@"zip",@"7z",@"rar",@"tar",@"gz",@"tgz",@"bz2",@"xz"] containsObject:ext]) return FWFileKindArchive;
-    if ([ext isEqualToString:@"arsc"] || FWFHeadIs(path, (const uint8_t[]){0x02,0x00,0x0c,0x00}, 4)) return FWFileKindARSC;
-    if ([ext isEqualToString:@"dex"] || FWFHeadIs(path, (const uint8_t*)"dex\n", 4)) return FWFileKindDEX;
-    if (FWFHeadIs(path, (const uint8_t[]){0x03,0x00,0x08,0x00}, 4)) return FWFileKindXML;
-    if ([@[@"png",@"jpg",@"jpeg",@"gif",@"webp",@"heic",@"heif",@"bmp",@"tiff",@"tif"] containsObject:ext]) return FWFileKindImage;
-    if ([@[@"mp3",@"m4a",@"m4b",@"m4p",@"aac",@"wav",@"wave",@"aif",@"aiff",@"aifc",@"caf",@"flac",@"alac",@"mp2",@"ac3",@"amr",@"ogg",@"oga",@"opus",@"wma",@"ape"] containsObject:ext]) return FWFileKindAudio;
-    if ([@[@"mp4",@"m4v",@"mov",@"qt",@"3gp",@"3g2",@"m2ts",@"mts",@"mpg",@"mpeg",@"avi",@"mkv",@"webm",@"flv",@"wmv",@"vob",@"rmvb",@"rm",@"ogv"] containsObject:ext]) return FWFileKindVideo;
-    if ([@[@"txt",@"json",@"xml",@"plist",@"md",@"log",@"java",@"kt",@"smali",@"c",@"h",@"m",@"mm",@"py",@"js",@"html",@"css",@"conf",@"ini",@"csv",@"yaml",@"yml",@"gradle",@"properties",@"sh"] containsObject:ext]) return FWFileKindText;
-    if ([ext isEqualToString:@"so"]) return FWFileKindOther;
+    NSString *ext = FWEffectiveExt(path);
+    if (ext.length) {
+        if ([ext isEqualToString:@"apk"]) return FWFileKindAPK;
+        if ([ext isEqualToString:@"ipa"]) return FWFileKindIPA;
+        if ([@[@"zip",@"7z",@"rar",@"tar",@"gz",@"tgz",@"bz2",@"xz",@"jar",@"apks",@"xapk"] containsObject:ext]) return FWFileKindArchive;
+        if ([ext isEqualToString:@"pdf"]) return FWFileKindPDF;
+        if ([ext isEqualToString:@"arsc"]) return FWFileKindARSC;
+        if ([ext isEqualToString:@"dex"]) return FWFileKindDEX;
+        if ([ext isEqualToString:@"xml"] && FWFHeadIs(path, (const uint8_t[]){0x03,0x00,0x08,0x00}, 4)) return FWFileKindXML;
+        if ([@[@"png",@"jpg",@"jpeg",@"gif",@"webp",@"heic",@"heif",@"bmp",@"tiff",@"tif"] containsObject:ext]) return FWFileKindImage;
+        if ([@[@"mp3",@"m4a",@"m4b",@"m4p",@"aac",@"wav",@"wave",@"aif",@"aiff",@"aifc",@"caf",@"flac",@"alac",@"mp2",@"ac3",@"amr",@"ogg",@"oga",@"opus",@"wma",@"ape"] containsObject:ext]) return FWFileKindAudio;
+        if ([@[@"mp4",@"m4v",@"mov",@"qt",@"3gp",@"3g2",@"m2ts",@"mts",@"mpg",@"mpeg",@"avi",@"mkv",@"webm",@"flv",@"wmv",@"vob",@"rmvb",@"rm",@"ogv"] containsObject:ext]) return FWFileKindVideo;
+        if ([@[@"txt",@"json",@"xml",@"plist",@"md",@"log",@"java",@"kt",@"smali",@"c",@"h",@"m",@"mm",@"py",@"js",@"html",@"css",@"conf",@"ini",@"csv",@"yaml",@"yml",@"gradle",@"properties",@"sh"] containsObject:ext]) return FWFileKindText;
+        return FWFileKindOther;
+    }
+    if (FWZipIsAPK(path)) return FWFileKindAPK;
+    if (FWZipIsIPA(path)) return FWFileKindIPA;
+    if (FWIsArchiveMagic(path)) return FWFileKindArchive;
+    if (FWFHeadIs(path, (const uint8_t *)"%PDF", 4)) return FWFileKindPDF;
+    if (FWFHeadIs(path, (const uint8_t *)"\x89PNG", 4) || FWFHeadIs(path, (const uint8_t[]){0xFF,0xD8,0xFF}, 3)) return FWFileKindImage;
     // 按文件头识别没有扩展名或被改错扩展名的音视频，再判断是否为文本
     NSFileManager *fm = [NSFileManager defaultManager];
     NSDictionary *at = [fm attributesOfItemAtPath:path error:nil];
@@ -596,6 +646,7 @@ static NSString *FWKindLabel(FWFileKind k) {
         case FWFileKindText: return @"文本";
         case FWFileKindAudio: return @"音频";
         case FWFileKindVideo: return @"视频";
+        case FWFileKindPDF: return @"PDF 文档";
         default: return @"文件";
     }
 }
@@ -2159,6 +2210,8 @@ static NSString *FWMediaTimeString(double sec) {
             [acts addObject:@{@"title": @"图片预览", @"handler": ^{ [ws previewItem:it]; }}];
         } else if (kind == FWFileKindAudio) {
             [acts addObject:@{@"title": @"音乐预览", @"handler": ^{ [ws playMediaItem:it]; }}];
+        } else if (kind == FWFileKindPDF) {
+            [acts addObject:@{@"title": @"PDF 预览", @"handler": ^{ [ws presentViewController:[FWPDFPreview controllerFor:path] animated:YES completion:nil]; }}];
         } else if (kind == FWFileKindVideo) {
             [acts addObject:@{@"title": @"视频预览", @"handler": ^{ [ws playMediaItem:it]; }}];
         }
@@ -2455,6 +2508,7 @@ static NSString *FWMediaTimeString(double sec) {
         NSString *dest = [ws.currentPath stringByAppendingPathComponent:nn];
         if ([[NSFileManager defaultManager] fileExistsAtPath:dest]) { [ws alertTitle:@"重命名失败" message:@"当前文件夹已存在同名文件或文件夹"]; return; }
         NSError *err = nil;
+        if (![it[@"isDir"] boolValue]) FWRememberExt(it[@"path"]);
         if (![[NSFileManager defaultManager] moveItemAtPath:it[@"path"] toPath:dest error:&err]) [ws alertTitle:@"重命名失败" message:err.localizedDescription ?: @""];
         else { [ws reloadData]; [FWHud toast:@"已重命名"]; }
     }]];
@@ -5200,7 +5254,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
 }
 - (void)confirmDeleteEntry:(NSString *)entry {
     NSString *name = entry.lastPathComponent;
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"删除确认" message:[NSString stringWithFormat:@"确定从 %@ 删除文件「%@」吗？删除后原签名失效，需要重新签名。", self.apkPath.lastPathComponent, name] preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"删除确认" message:[NSString stringWithFormat:@"确定从 %@ 删除文件「%@」吗？", self.apkPath.lastPathComponent, name] preferredStyle:UIAlertControllerStyleAlert];
     __weak typeof(self) ws = self;
     [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a){
@@ -5208,14 +5262,14 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             NSString *err = nil;
             BOOL ok = [ws applyVirtualAdditions:@[] skipExact:entry skipPrefix:nil error:&err];
-            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:err toast:@"已删除文件（原签名已失效，请重新签名）"]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:err toast:[@"已删除文件" stringByAppendingString:FWSignNote(ws.apkPath)]]; });
         });
     }]];
     [self presentViewController:ac animated:YES completion:nil];
 }
 - (void)deleteFolderEntry:(NSString *)folder {
     NSString *name = folder.lastPathComponent;
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"删除文件夹" message:[NSString stringWithFormat:@"确定从 %@ 删除文件夹「%@」及其中所有文件吗？此操作无法撤销，删除后原签名失效，需要重新签名。", self.apkPath.lastPathComponent, name] preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"删除文件夹" message:[NSString stringWithFormat:@"确定从 %@ 删除文件夹「%@」及其中所有文件吗？此操作无法撤销，", self.apkPath.lastPathComponent, name] preferredStyle:UIAlertControllerStyleAlert];
     __weak typeof(self) ws = self;
     [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"删除文件夹" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a){
@@ -5224,7 +5278,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             NSString *err = nil;
             BOOL ok = [ws applyVirtualAdditions:@[] skipExact:nil skipPrefix:prefix error:&err];
-            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:err toast:@"已删除文件夹（原签名已失效，请重新签名）"]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:err toast:[@"已删除文件夹" stringByAppendingString:FWSignNote(ws.apkPath)]]; });
         });
     }]];
     [self presentViewController:ac animated:YES completion:nil];
@@ -5233,7 +5287,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
     NSString *oldName = folder.lastPathComponent;
     NSString *parent = folder.length > oldName.length ? [folder substringToIndex:folder.length - oldName.length] : @"";
     if ([parent hasSuffix:@"/"]) parent = [parent substringToIndex:parent.length - 1];
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"重命名文件夹" message:[NSString stringWithFormat:@"原路径：%@\n会同时改名该文件夹及里面所有文件；改名后原签名失效，需要重新签名。", folder] preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"重命名文件夹" message:[NSString stringWithFormat:@"原路径：%@\n会同时改名该文件夹及里面所有文件；", folder] preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf){
         tf.text = oldName; tf.clearButtonMode = UITextFieldViewModeWhileEditing;
         tf.autocorrectionType = UITextAutocorrectionTypeNo; tf.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -5284,7 +5338,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
             }
             BOOL ok = NO;
             if (!errMsg) ok = [ws applyVirtualAdditions:adds skipExact:nil skipPrefix:[oldFull stringByAppendingString:@"/"] error:&errMsg];
-            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:errMsg toast:@"文件夹已重命名（原签名已失效，请重新签名）"]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ [ws finishVirtualOp:ok error:errMsg toast:[@"文件夹已重命名" stringByAppendingString:FWSignNote(ws.apkPath)]]; });
         });
     }]];
     [self presentViewController:ac animated:YES completion:nil];
@@ -5559,7 +5613,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
 - (void)renameEntry:(NSString *)entry {
     NSString *oldName = entry.lastPathComponent;
     if (!oldName.length) { [self alertTitle:@"无法重命名" message:@"文件路径无效"]; return; }
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"重命名 APK 内文件" message:[NSString stringWithFormat:@"原路径：%@\n只修改文件名，保留所在目录；改名后原签名失效，需要重新签名。\n改名 AndroidManifest.xml / resources.arsc / classes.dex 可能导致 APK 无法安装或打开。", entry] preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"重命名 APK 内文件" message:[NSString stringWithFormat:@"原路径：%@\n只修改文件名，保留所在目录；\n改名 AndroidManifest.xml / resources.arsc / classes.dex 可能导致 APK 无法安装或打开。", entry] preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf){
         tf.text = oldName;
         tf.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -5618,7 +5672,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [FWHud hide];
             if (r == 0) {
-                [FWHud toast:@"已重命名（原签名已失效，请重新签名）"];
+                [FWHud toast:[@"已重命名" stringByAppendingString:FWSignNote(ws.apkPath)]];
                 [ws loadEntries];
             } else {
                 [ws alertTitle:@"重命名失败" message:errMsg];
@@ -5751,7 +5805,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [FWHud hide];
             if (r == 0) {
-                [FWHud toast:@"已写回 APK（原签名已失效，请重新签名）"];
+                [FWHud toast:[@"已写回" stringByAppendingString:FWSignNote(self.apkPath)]];
                 [self loadEntries];
             } else {
                 [self alertTitle:@"写回失败" message:errMsg];
@@ -6070,7 +6124,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.36"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.37"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {
