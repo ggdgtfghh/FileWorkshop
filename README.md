@@ -1,8 +1,8 @@
 # 文件工坊（FileLab）
 
-一款纯原生 Objective-C / UIKit 编写的 iOS 本地文件管理器。无账号、无广告、无联网请求，所有文件操作都在本机完成。
+一款纯原生 Objective-C / UIKit 编写的 **iPhone / iPad 本地文件管理器**，可以看作 iOS 上的「MT 管理器」平替：无需越狱，直接在手机上浏览和修改 APK / IPA、改 `AndroidManifest.xml` / `resources.arsc` / `classes.dex`、给 APK 重新签名、解压加密 ZIP / 7z。
 
-支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK 重新签名、图片/音乐/视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
+无账号、无广告、无联网请求，所有文件操作都在本机完成。支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK V1–V4 重签、PDF / 图片 / 音乐 / 视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
 
 > 当前版本：v2.0.43  
 > 支持系统：iOS 14.0 及以上，arm64  
@@ -27,6 +27,18 @@
 - **本机签名密钥**：APK 签名密钥在每台设备首次签名时本机随机生成（RSA 2048），不再内置任何固定私钥；可在签名页查看证书 SHA-256 指纹/重置密钥。
 - **三套界面风格**：默认 UI（蓝色渐变顶栏）、OUI（浅色简约卡片）、JSON UI（深色代码终端风）。
 - **完全离线**：不申请网络权限，不包含统计、广告、账号或云端上传逻辑。
+
+## 界面截图
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/default-ui.jpg" width="250" alt="默认 UI"><br><b>默认 UI</b> · 蓝色渐变顶栏</td>
+<td align="center"><img src="docs/screenshots/oui-ui.jpg" width="250" alt="OUI"><br><b>OUI</b> · 浅色简约卡片</td>
+<td align="center"><img src="docs/screenshots/json-ui.jpg" width="250" alt="JSON UI"><br><b>JSON UI</b> · 深色代码终端风</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/settings.jpg" width="250" alt="设置页"><br><sub>设置页：三套界面风格随时切换</sub></p>
 
 ## 已知问题
 
@@ -76,6 +88,15 @@ src/fw_axml.*       二进制 XML 解析、注释化与重建
 - APK 签名密钥按设备独立生成；重置密钥或更换设备后签名身份会变化，用旧密钥签过的 APK 无法直接用新密钥覆盖安装。
 - APK 签名功能只负责生成签名，不保证修改后的 APK 一定能在所有 Android 版本/机型上运行。
 - 本项目仅处理本地文件，升级或重装前建议自行备份重要数据。
+
+## 适合谁 / 搜索关键词
+
+- 想在 **不越狱的 iPhone / iPad** 上像 MT 管理器一样改 APK、改签名、拆包 / 回编译 APK 的人；
+- 需要处理 APK 二进制 XML、`resources.arsc`、DEX 字符串，或修改 IPA 内文件（plist、资源、可执行文件）的人；
+- 需要解压带密码的 ZIP / 7z（含加密文件名 `-mhe=on`）的人；
+- 想找一个离线、无广告、纯原生 UIKit 的 iOS 文件管理器 / 解压工具 / 十六进制编辑器的人。
+
+关键词：iOS 文件管理器、iPhone 解压软件、APK 编辑器、APK 签名工具、IPA 编辑器、IPA 修改、MT 管理器 iOS 替代、免越狱、侧载 / 自签、ZIP / 7z / RAR 解压、二进制 XML / ARSC / DEX 编辑、Objective-C UIKit。
 
 ## 开源许可证
 
