@@ -1694,6 +1694,8 @@ static NSString *FWMediaTimeString(double sec) {
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSDate *> *thumbDates;
 @property (nonatomic, strong) NSMutableSet<NSString *> *thumbLoading;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *thumbRetries;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *offsetStack;
+@property (nonatomic, assign) BOOL importFolderOnly;
 @property (nonatomic, assign) BOOL iconReloadScheduled;
 @end
 
@@ -1723,7 +1725,7 @@ static NSString *FWMediaTimeString(double sec) {
     self.thumbDates = [NSMutableDictionary dictionary];
     self.thumbLoading = [NSMutableSet set];
     self.thumbRetries = [NSMutableDictionary dictionary];
-    self.pathStack = [NSMutableArray array]; self.selectedPaths = [NSMutableSet set];
+    self.pathStack = [NSMutableArray array]; self.selectedPaths = [NSMutableSet set]; self.offsetStack = [NSMutableArray array];
     self.filterIndex = 0; self.bottomIndex = 0;
     self.currentPath = [self documentsPath];
     [self buildHeader];
@@ -1990,11 +1992,20 @@ static NSString *FWMediaTimeString(double sec) {
 - (void)goBack {
     if (!self.pathStack.count) return;
     [self.pathStack removeLastObject];
+    CGFloat savedY = -self.tableView.adjustedContentInset.top;
+    if (self.offsetStack.count) { savedY = [self.offsetStack.lastObject doubleValue]; [self.offsetStack removeLastObject]; }
     self.currentPath = self.pathStack.lastObject ?: [self documentsPath];
     self.selecting = NO; [self.selectedPaths removeAllObjects]; self.searchField.text = @""; self.searchText = @"";
     [self updateHeaderForPath]; [self refreshSelectButton]; [self reloadData];
+    /* 返回上级目录时回到离开前的位置，而不是跳回最顶上 */
+    [self.tableView layoutIfNeeded];
+    CGFloat minY = -self.tableView.adjustedContentInset.top;
+    CGFloat maxY = MAX(minY, self.tableView.contentSize.height - self.tableView.bounds.size.height + self.tableView.adjustedContentInset.bottom);
+    savedY = MIN(MAX(savedY, minY), maxY);
+    [self.tableView setContentOffset:CGPointMake(0, savedY) animated:NO];
 }
 - (void)enterFolder:(NSDictionary *)it {
+    [self.offsetStack addObject:@(self.tableView.contentOffset.y)];
     [self.pathStack addObject:self.currentPath];
     self.currentPath = it[@"path"];
     self.searchField.text = @""; self.searchText = @""; self.selecting = NO; [self.selectedPaths removeAllObjects];
@@ -2018,23 +2029,29 @@ static NSString *FWMediaTimeString(double sec) {
     [self refreshBottomSelection]; [self refreshTabStyle];
 }
 - (void)importFiles {
+    self.importFolderOnly = NO;
     UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)importFolder {
+    self.importFolderOnly = YES;
     UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.folder"] inMode:UIDocumentPickerModeOpen];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSInteger ok = 0, folderCount = 0; NSString *lastErr = nil;
+    BOOL folderOnly = self.importFolderOnly;
+    NSInteger ok = 0, folderCount = 0, skipped = 0; NSString *lastErr = nil;
     for (NSURL *u in urls) {
         [u startAccessingSecurityScopedResource];
+        /* 只认系统判定为目录的项目：导入文件夹时普通文件一律跳过，避免把单个文件当文件夹复制导致异常/损坏 */
         NSNumber *isDirNum = nil;
         [u getResourceValue:&isDirNum forKey:NSURLIsDirectoryKey error:nil];
-        BOOL isDir = isDirNum.boolValue || u.hasDirectoryPath;
+        BOOL isDir = isDirNum ? isDirNum.boolValue : NO;
+        if (!isDirNum) { BOOL d = NO; isDir = [fm fileExistsAtPath:u.path isDirectory:&d] && d; }
+        if (folderOnly && !isDir) { skipped++; [u stopAccessingSecurityScopedResource]; continue; }
         NSString *name = u.lastPathComponent;
         if (!name.length) name = isDir ? @"导入的文件夹" : @"导入的文件";
         NSString *dest = FWUniquePath([self.currentPath stringByAppendingPathComponent:name]);
@@ -2046,10 +2063,11 @@ static NSString *FWMediaTimeString(double sec) {
     if (ok > 0) [self resetFilterForNewItem];
     [self reloadData];
     if (lastErr) [self alertTitle:@"导入失败" message:lastErr ?: @""];
+    else if (folderOnly && skipped > 0 && ok == 0) [self alertTitle:@"只能导入文件夹" message:[NSString stringWithFormat:@"所选项目不是系统文件夹，已跳过 %ld 个普通文件。", (long)skipped]];
     else if (ok > 0) {
         if (folderCount > 0) [FWHud toast:[NSString stringWithFormat:@"已导入 %ld 个项目（含文件夹）", (long)ok]];
         else [FWHud toast:[NSString stringWithFormat:@"已导入 %ld 个文件", (long)ok]];
-    }
+    } else if (folderOnly && skipped > 0) [self alertTitle:@"只能导入文件夹" message:@"所选项目不是系统文件夹，未导入任何内容。"];
 }
 - (void)createFile {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"新建文件" message:@"输入文件名（例如 note.txt）" preferredStyle:UIAlertControllerStyleAlert];
