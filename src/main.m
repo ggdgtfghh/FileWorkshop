@@ -1696,6 +1696,8 @@ static NSString *FWMediaTimeString(double sec) {
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *thumbRetries;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *offsetStack;
 @property (nonatomic, assign) BOOL importFolderOnly;
+@property (nonatomic, strong) UIButton *sortBtn;
+@property (nonatomic, assign) NSInteger sortMode;
 @property (nonatomic, assign) BOOL iconReloadScheduled;
 @end
 
@@ -1727,6 +1729,8 @@ static NSString *FWMediaTimeString(double sec) {
     self.thumbRetries = [NSMutableDictionary dictionary];
     self.pathStack = [NSMutableArray array]; self.selectedPaths = [NSMutableSet set]; self.offsetStack = [NSMutableArray array];
     self.filterIndex = 0; self.bottomIndex = 0;
+    NSInteger sm = [[NSUserDefaults standardUserDefaults] integerForKey:@"FWSortMode"];
+    self.sortMode = (sm >= 0 && sm <= 5) ? sm : 0;
     self.currentPath = [self documentsPath];
     [self buildHeader];
     [self buildTable];
@@ -1769,7 +1773,8 @@ static NSString *FWMediaTimeString(double sec) {
     self.selectBtn.frame = CGRectMake(w - 78, top + 10, 62, 32);
     UIButton *imp = [self.headerView viewWithTag:9001];
     if (imp) imp.frame = CGRectMake(w - 112, top + 10, 32, 32);
-    self.tabScroll.frame = CGRectMake(0, top + 50, w, 36);
+    self.tabScroll.frame = CGRectMake(0, top + 50, w - 48, 36);
+    self.sortBtn.frame = CGRectMake(w - 42, top + 52, 30, 30);
     self.searchBox.frame = CGRectMake(16, top + 94, w - 32, 40);
     self.searchBox.layer.cornerRadius = 14;
     self.searchField.frame = CGRectMake(38, 0, w - 32 - 54, 40);
@@ -1808,6 +1813,13 @@ static NSString *FWMediaTimeString(double sec) {
     [self.selectBtn addTarget:self action:@selector(toggleSelecting) forControlEvents:UIControlEventTouchUpInside];
     [self.headerView addSubview:self.selectBtn];
     self.tabScroll = [UIScrollView new]; self.tabScroll.showsHorizontalScrollIndicator = NO; [self.headerView addSubview:self.tabScroll];
+    self.sortBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.sortBtn setImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] forState:UIControlStateNormal];
+    self.sortBtn.tintColor = FWThemeHeaderTextColor();
+    self.sortBtn.backgroundColor = FWCurrentTheme() == FWUIThemeDefault ? [UIColor colorWithWhite:1 alpha:0.20] : [FWThemeAccentColor() colorWithAlphaComponent:0.14];
+    self.sortBtn.layer.cornerRadius = 15;
+    [self.sortBtn addTarget:self action:@selector(sortTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.headerView addSubview:self.sortBtn];
     for (NSUInteger i = 0; i < self.topTabs.count; i++) {
         UILabel *l = [UILabel new]; l.text = self.topTabs[i]; l.textColor = [FWThemeHeaderTextColor() colorWithAlphaComponent:0.78];
         l.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]; l.textAlignment = NSTextAlignmentCenter;
@@ -1841,6 +1853,22 @@ static NSString *FWMediaTimeString(double sec) {
         x += width + 2;
     }
     self.tabScroll.contentSize = CGSizeMake(x + 10, h);
+}
+- (void)sortTapped {
+    __weak typeof(self) ws = self;
+    NSArray<NSString *> *names = @[@"按名称（A→Z）", @"按修改时间（新→旧）", @"按修改时间（旧→新）", @"按大小（大→小）", @"按大小（小→大）", @"按类型分组"];
+    NSMutableArray *acts = [NSMutableArray array];
+    for (NSInteger i = 0; i < names.count; i++) {
+        NSString *t = [NSString stringWithFormat:@"%@ %@", (ws.sortMode == i ? @"✓" : @"　"), names[i]];
+        [acts addObject:@{@"title": t, @"handler": ^{
+            ws.sortMode = i;
+            [[NSUserDefaults standardUserDefaults] setInteger:i forKey:@"FWSortMode"];
+            [ws reloadData];
+            [FWHud toast:[NSString stringWithFormat:@"排序：%@", names[i]]];
+        }}];
+    }
+    [acts addObject:@{@"title": @"取消", @"handler": ^{}}];
+    [FWActionPanel showTitle:@"排序方式" subtitle:@"文件夹始终排在最前" actions:acts];
 }
 - (void)topTabTapped:(UITapGestureRecognizer *)g {
     NSInteger idx = g.view.tag - 100;
@@ -1944,10 +1972,21 @@ static NSString *FWMediaTimeString(double sec) {
                          @"date": date, @"kind": @(kind), @"kindLabel": FWKindLabel(kind),
                          @"ext": FWExtLower(p)}];
     }
+    NSInteger sm = self.sortMode;
     [arr sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         BOOL da = [a[@"isDir"] boolValue], db = [b[@"isDir"] boolValue];
         if (da != db) return da ? NSOrderedAscending : NSOrderedDescending;
-        return [a[@"name"] localizedCaseInsensitiveCompare:b[@"name"]];
+        NSComparisonResult r = NSOrderedSame;
+        switch (sm) {
+            case 1: r = [b[@"date"] compare:a[@"date"]]; break;
+            case 2: r = [a[@"date"] compare:b[@"date"]]; break;
+            case 3: r = [b[@"size"] compare:a[@"size"]]; break;
+            case 4: r = [a[@"size"] compare:b[@"size"]]; break;
+            case 5: r = [a[@"kindLabel"] localizedCaseInsensitiveCompare:b[@"kindLabel"]]; break;
+            default: break;
+        }
+        if (r == NSOrderedSame) r = [a[@"name"] localizedCaseInsensitiveCompare:b[@"name"]];
+        return r;
     }];
     /* 文件被修改后（比如换了 APK 图标、改了图片字节）让缩略图缓存失效，避免一直显示旧图标 */
     for (NSString *cp in self.thumbCache.allKeys) {
@@ -2024,9 +2063,8 @@ static NSString *FWMediaTimeString(double sec) {
     ]];
 }
 - (void)resetFilterForNewItem {
-    self.filterIndex = 0; self.bottomIndex = 0;
-    self.searchField.text = @""; self.searchText = @"";
-    [self refreshBottomSelection]; [self refreshTabStyle];
+    /* 保留当前顶部分类（例如在“压缩包”里导入后仍留在“压缩包”），只清空搜索词让新项目能显示出来 */
+    if (self.searchField.text.length || self.searchText.length) { self.searchField.text = @""; self.searchText = @""; }
 }
 - (void)importFiles {
     self.importFolderOnly = NO;
