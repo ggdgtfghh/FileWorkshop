@@ -2762,7 +2762,9 @@ static NSString *FWMediaTimeString(double sec) {
 @end
 
 static NSString *editStringForEntry(FWArscEntry *e);
-@implementation FWARSCViewController
+@implementation FWARSCViewController {
+    NSInteger _shownSeg;   /* 表格当前实际显示的分页，只在 reloadData 时一起更新 */
+}
 - (instancetype)initWithSourcePath:(NSString *)sourcePath entryName:(NSString *)entryName dataPath:(NSString *)dataPath {
     NSData *d = [NSData dataWithContentsOfFile:dataPath];
     return [self initWithSourcePath:sourcePath entryName:entryName data:d];
@@ -2800,7 +2802,7 @@ static NSString *editStringForEntry(FWArscEntry *e);
         [self.strings addObject:so];
     }
     self.seg = [[UISegmentedControl alloc] initWithItems:@[@"字符串池", @"资源项"]];
-    self.seg.selectedSegmentIndex = 0; self.seg.frame = CGRectMake(16, 8, self.view.bounds.size.width - 32, 34);
+    self.seg.selectedSegmentIndex = 0; _shownSeg = 0; self.seg.frame = CGRectMake(16, 8, self.view.bounds.size.width - 32, 34);
     [self.seg addTarget:self action:@selector(segChanged) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:self.seg];
     self.searchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(8, 46, self.view.bounds.size.width - 16, 44)];
@@ -2823,10 +2825,10 @@ static NSString *editStringForEntry(FWArscEntry *e);
     self.searchBar.frame = CGRectMake(8, top + 46, w - 16, 44);
     self.table.frame = CGRectMake(0, top + 92, w, MAX(0, h - top - 92 - bottom));
 }
-- (void)segChanged { [self rebuildFilter]; }
+- (void)segChanged { _shownSeg = self.seg.selectedSegmentIndex; [self rebuildFilter]; }
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText { self.query = searchText ?: @""; [self rebuildFilter]; }
 - (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar { [searchBar resignFirstResponder]; }
-- (void)rebuildFilter {
+- (void)rebuildFilter { _shownSeg = self.seg.selectedSegmentIndex;
     [self.filteredStrings removeAllObjects]; [self.filteredEntries removeAllObjects];
     NSString *q = self.query ?: @"";
     if (self.seg.selectedSegmentIndex == 0) {
@@ -2858,13 +2860,13 @@ static NSString *editStringForEntry(FWArscEntry *e);
     return [NSString stringWithUTF8String:e->valueText ?: ""];
 }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.seg.selectedSegmentIndex == 0 ? self.filteredStrings.count : self.filteredEntries.count;
+    return _shownSeg == 0 ? self.filteredStrings.count : self.filteredEntries.count;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"c"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"c"];
     cell.backgroundColor = UIColor.whiteColor; cell.accessoryType = UITableViewCellAccessoryNone;
-    if (self.seg.selectedSegmentIndex == 0) {
+    if (_shownSeg == 0) {
         NSUInteger i = self.filteredStrings[indexPath.row].unsignedIntegerValue;
         cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightRegular];
         cell.textLabel.textColor = FWColor(0x1B2230, 1); cell.textLabel.numberOfLines = 0;
@@ -2890,7 +2892,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (self.seg.selectedSegmentIndex == 0) {
+    if (_shownSeg == 0) {
         NSUInteger idx = self.filteredStrings[indexPath.row].unsignedIntegerValue;
         [self editStringAtIndex:idx];
     } else {
@@ -3028,7 +3030,9 @@ static NSString *editStringForEntry(FWArscEntry *e) {
 @property (nonatomic, assign) BOOL dirty;
 @property (nonatomic, assign) BOOL saving;
 @end
-@implementation FWDexViewController
+@implementation FWDexViewController {
+    NSInteger _shownSeg;   /* 表格当前实际显示的分页，只在 reloadData 时一起更新 */
+}
 - (instancetype)initWithData:(NSData *)data title:(NSString *)title {
     self = [self initWithSourcePath:nil entryName:nil data:data];
     if (self) _fileTitle = [title copy];
@@ -3077,7 +3081,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
         @[@"编辑说明", @"只允许改成能安全放回原位置的内容（字节数刚好、不打乱字典顺序）；保存时自动重算 SHA-1 与 Adler-32 校验和"]
     ];
     self.seg = [[UISegmentedControl alloc] initWithItems:@[@"类", @"字符串", @"信息"]];
-    self.seg.selectedSegmentIndex = 0; self.seg.frame = CGRectMake(16, 8, self.view.bounds.size.width - 32, 34);
+    self.seg.selectedSegmentIndex = 0; _shownSeg = 0; self.seg.frame = CGRectMake(16, 8, self.view.bounds.size.width - 32, 34);
     [self.seg addTarget:self action:@selector(segChanged) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:self.seg];
     self.table = [[UITableView alloc] initWithFrame:CGRectMake(0, 50, self.view.bounds.size.width, self.view.bounds.size.height - 50) style:UITableViewStyleInsetGrouped];
@@ -3095,15 +3099,15 @@ static NSString *editStringForEntry(FWArscEntry *e) {
     self.seg.frame = CGRectMake(16, top + 8, w - 32, 34);
     self.table.frame = CGRectMake(0, top + 50, w, MAX(0, h - top - 50 - bottom));
 }
-- (void)segChanged { [self updateTitle]; [self.table reloadData]; }
+- (void)segChanged { _shownSeg = self.seg.selectedSegmentIndex; [self updateTitle]; [self.table reloadData]; }
 - (void)updateTitle {
     NSInteger idx = self.seg.selectedSegmentIndex;
     NSUInteger count = idx == 0 ? self.doc->classCount : (idx == 1 ? self.strings.count : 0);
     self.title = idx == 2 ? @"DEX 信息" : [NSString stringWithFormat:@"DEX %@ · %lu%@", idx == 0 ? @"类" : @"字符串", (unsigned long)count, self.dirty ? @" ●" : @""];
 }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (self.seg.selectedSegmentIndex == 0) return self.doc->classCount;
-    if (self.seg.selectedSegmentIndex == 1) return self.strings.count;
+    if (_shownSeg == 0) return self.doc->classCount;
+    if (_shownSeg == 1) return self.strings.count;
     return self.infoRows.count;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -3111,7 +3115,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"d"];
     cell.backgroundColor = UIColor.whiteColor; cell.textLabel.numberOfLines = 0; cell.detailTextLabel.numberOfLines = 2;
     cell.accessoryType = UITableViewCellAccessoryNone; cell.accessoryView = nil;
-    if (self.seg.selectedSegmentIndex == 0) {
+    if (_shownSeg == 0) {
         FWDexClass *c = &self.doc->classes[indexPath.row];
         cell.textLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
         cell.textLabel.textColor = FWColor(0x1B2230, 1);
@@ -3122,8 +3126,9 @@ static NSString *editStringForEntry(FWArscEntry *e) {
         NSString *ms = [NSString stringWithUTF8String:c->methods ?: ""];
         if (ms.length > 120) ms = [[ms substringToIndex:120] stringByAppendingString:@"…"];
         cell.detailTextLabel.text = [NSString stringWithFormat:@"父类 %@ · %u 个方法\n%@", sup.length ? sup : @"-", c->methodCount, ms];
-    } else if (self.seg.selectedSegmentIndex == 1) {
+    } else if (_shownSeg == 1) {
         NSUInteger i = (NSUInteger)indexPath.row;
+        if (i >= self.strings.count) return cell;
         BOOL changed = ![self.strings[i] isEqualToString:self.originalStrings[i]];
         cell.textLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:changed ? UIFontWeightSemibold : UIFontWeightRegular];
         cell.textLabel.numberOfLines = 0;
@@ -3135,6 +3140,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else {
         cell.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]; cell.textLabel.textColor = FWColor(0x4B5565, 1);
+        if (indexPath.row >= (NSInteger)self.infoRows.count) return cell;
         cell.textLabel.text = self.infoRows[indexPath.row][0];
         cell.detailTextLabel.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
         cell.detailTextLabel.textColor = FWColor(0x1B2230, 1); cell.detailTextLabel.text = self.infoRows[indexPath.row][1];
@@ -3143,7 +3149,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (self.seg.selectedSegmentIndex == 0) {
+    if (_shownSeg == 0) {
         FWDexClass *c = &self.doc->classes[indexPath.row];
         NSString *desc = [NSString stringWithUTF8String:c->descriptor ?: "?"];
         NSString *sup = [NSString stringWithUTF8String:c->superDescriptor ?: ""];
@@ -3153,7 +3159,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
         [ac addAction:[UIAlertAction actionWithTitle:@"复制类名" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){ UIPasteboard.generalPasteboard.string = desc; }]];
         [ac addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:ac animated:YES completion:nil];
-    } else if (self.seg.selectedSegmentIndex == 1) {
+    } else if (_shownSeg == 1) {
         [self editStringAtIndex:(NSUInteger)indexPath.row];
     }
 }
@@ -6182,7 +6188,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.43"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.44"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {
