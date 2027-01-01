@@ -33,32 +33,44 @@ static void append_utf8_cp(char *s, size_t *o, uint32_t cp){
     else { cp=cp>0x10FFFF?0xFFFD:cp; if(cp<0x10000){ append_utf8_cp(s,o,cp); return; } s[(*o)++]=(char)(0xF0|(cp>>18)); s[(*o)++]=(char)(0x80|((cp>>12)&0x3F)); s[(*o)++]=(char)(0x80|((cp>>6)&0x3F)); s[(*o)++]=(char)(0x80|(cp&0x3F)); }
 }
 static char *decode_mutf8(const uint8_t *p, size_t max){
-    size_t cap=max*3+8, o=0; char *s=(char*)malloc(cap);
+    /* 只按当前字符串到 NUL 的实际长度分配。此前用 max（从该字符串直到 DEX 末尾）
+       乘以 3 分配，大 DEX 里每个字符串都会申请几百 MB，几十个字符串后 malloc 返回
+       NULL，随后写 s[o] 就会空指针崩溃。 */
+    const uint8_t *nul=(const uint8_t*)memchr(p,0,max);
+    size_t inLen=nul?(size_t)(nul-p):max;
+    if(inLen>(SIZE_MAX-8)/3) return NULL;
+    size_t cap=inLen*3+8, o=0; char *s=(char*)malloc(cap);
+    if(!s) return NULL;
     size_t i=0;
-    while(i<max && p[i]){
-        size_t used=0; uint32_t cp=read_mutf8_char(p+i,max-i,&used);
+    while(i<inLen){
+        size_t used=0; uint32_t cp=read_mutf8_char(p+i,inLen-i,&used);
         if(used==0) break;
         i+=used;
         if(cp>=0xD800 && cp<=0xDBFF){
             /* MUTF-8 用两个 3 字节代理项表示增补平面字符（如 emoji），合并成合法 UTF-8 */
-            if(i<max && p[i]){
-                size_t used2=0; uint32_t lo=read_mutf8_char(p+i,max-i,&used2);
+            if(i<inLen){
+                size_t used2=0; uint32_t lo=read_mutf8_char(p+i,inLen-i,&used2);
                 if(used2==3 && lo>=0xDC00 && lo<=0xDFFF){ cp=0x10000+((cp-0xD800)<<10)+(lo-0xDC00); i+=used2; }
                 else cp=0xFFFD;
             } else cp=0xFFFD;
         } else if(cp>=0xDC00 && cp<=0xDFFF){ cp=0xFFFD; }
         append_utf8_cp(s,&o,cp);
     }
-    s[o]=0; return s;
+    s[o]=0;
+    char *shrunk=(char*)realloc(s,o+1);
+    return shrunk?shrunk:s;
 }
 
 int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, size_t errsz){
     if(!buf || len<0x70 || memcmp(buf,"dex\n",4)!=0){ seterr(err,errsz,"不是有效的 DEX 文件"); return -1; }
+    if(outDoc) *outDoc=NULL;
     FWDexDoc *doc=(FWDexDoc*)calloc(1,sizeof(FWDexDoc));
-    doc->data=(uint8_t*)malloc(len); memcpy(doc->data,buf,len); doc->len=len;
-    doc->magic=strdup("dex");
-    char ver[16]; snprintf(ver,sizeof(ver),"DEX %d.%d", buf[4]-'0', buf[5]-'0'); doc->magic[strlen(doc->magic)]=0;
-    free(doc->magic); doc->magic=strdup(ver);
+    if(!doc){ seterr(err,errsz,"内存不足"); return -1; }
+    doc->data=(uint8_t*)malloc(len);
+    if(!doc->data){ free(doc); seterr(err,errsz,"内存不足"); return -1; }
+    memcpy(doc->data,buf,len); doc->len=len;
+    char ver[16]; snprintf(ver,sizeof(ver),"DEX %d.%d", buf[4]-'0', buf[5]-'0');
+    doc->magic=strdup(ver);
     char hex[64];
     snprintf(hex,sizeof(hex),"%02X%02X%02X%02X",buf[8],buf[9],buf[10],buf[11]);
     doc->checksum=strdup(hex);
@@ -66,6 +78,7 @@ int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, s
     char sig[64]; size_t so=0;
     for(int i=12;i<32 && so+3<sizeof(sig);i++) so+=snprintf(sig+so,sizeof(sig)-so,"%02x",buf[i]);
     doc->signature=strdup(sig);
+    if(!doc->magic || !doc->checksum || !doc->signature){ fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
     uint32_t stringIdsSize=rd32(buf+0x38), stringIdsOff=rd32(buf+0x3c);
     uint32_t typeIdsSize=rd32(buf+0x40), typeIdsOff=rd32(buf+0x44);
     uint32_t methodIdsSize=rd32(buf+0x58), methodIdsOff=rd32(buf+0x5c);
@@ -79,18 +92,22 @@ int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, s
     }
     doc->stringCount=stringIdsSize;
     doc->strings=(char**)calloc(stringIdsSize?stringIdsSize:1,sizeof(char*));
+    if(!doc->strings){ fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
     size_t capstr=0;
     for(uint32_t i=0;i<stringIdsSize;i++){
         uint32_t off=rd32(buf+stringIdsOff+i*4);
         if(off>=len){ doc->strings[i]=strdup(""); continue; }
         size_t u=0; read_uleb(buf+off,len-off,&u);
-        doc->strings[i]=decode_mutf8(buf+off+u,len-off-u);
+        char *decoded=decode_mutf8(buf+off+u,len-off-u);
+        if(!decoded){ fw_dex_free(doc); seterr(err,errsz,"内存不足，无法解析 DEX 字符串"); return -1; }
+        doc->strings[i]=decoded;
         capstr++;
     }
     (void)capstr;
     doc->typeCount=typeIdsSize;
     doc->classCount=classDefsSize;
     doc->classes=(FWDexClass*)calloc(classDefsSize?classDefsSize:1,sizeof(FWDexClass));
+    if(!doc->classes){ fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
     for(uint32_t i=0;i<classDefsSize;i++){
         const uint8_t *cd=buf+classDefsOff+i*32;
         uint32_t classIdx=rd32(cd), access=rd32(cd+4), superIdx=rd32(cd+8), classDataOff=rd32(cd+24);
@@ -106,7 +123,9 @@ int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, s
             uint32_t sidx=rd32(buf+typeIdsOff+superIdx*4);
             if(sidx<stringIdsSize){ free(c->superDescriptor); c->superDescriptor=strdup(doc->strings[sidx]); }
         }
-        size_t mcap=128, mlen=0; char *mlist=(char*)malloc(mcap); mlist[0]=0;
+        size_t mcap=128, mlen=0; char *mlist=(char*)malloc(mcap);
+        if(!mlist){ fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
+        mlist[0]=0;
         if(classDataOff && classDataOff<len){
             size_t pos=classDataOff, u=0;
             uint32_t sf=read_uleb(buf+pos,len-pos,&u); pos+=u;
@@ -130,7 +149,9 @@ int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, s
         free(mlist); mlist=NULL; mlen=0; mcap=256;
         c->methodCount=0;
         if(classDataOff && classDataOff<len){
-            mlist=(char*)malloc(mcap); mlist[0]=0;
+            mlist=(char*)malloc(mcap);
+            if(!mlist){ fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
+            mlist[0]=0;
             size_t pos=classDataOff, u=0;
             uint32_t sf=read_uleb(buf+pos,len-pos,&u); pos+=u;
             uint32_t inf=read_uleb(buf+pos,len-pos,&u); pos+=u;
@@ -148,8 +169,18 @@ int fw_dex_parse(const uint8_t *buf, size_t len, FWDexDoc **outDoc, char *err, s
                         uint32_t nameIdx=rd32(buf+methodIdsOff+run*8+4);
                         if(nameIdx<stringIdsSize){
                             const char *mn=doc->strings[nameIdx];
+                            if(!mn) mn="";
                             size_t need=strlen(mn)+3;
-                            if(mlen+need>=mcap){ while(mlen+need>=mcap) mcap*=2; mlist=(char*)realloc(mlist,mcap); }
+                            if(mlen+need>=mcap){
+                                size_t newcap=mcap;
+                                while(mlen+need>=newcap){
+                                    if(newcap>(SIZE_MAX/2)-32){ free(mlist); fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
+                                    newcap*=2;
+                                }
+                                char *tmp=(char*)realloc(mlist,newcap);
+                                if(!tmp){ free(mlist); fw_dex_free(doc); seterr(err,errsz,"内存不足"); return -1; }
+                                mlist=tmp; mcap=newcap;
+                            }
                             if(mlen){ mlist[mlen++]=','; }
                             memcpy(mlist+mlen,mn,strlen(mn)); mlen+=strlen(mn); mlist[mlen]=0; c->methodCount++;
                         }

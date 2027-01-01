@@ -4,10 +4,17 @@
 
 无账号、无广告、无联网请求，所有文件操作都在本机完成。支持本地文件管理、压缩解压、APK / IPA 直接浏览与编辑、APK V1–V4 重签、PDF / 图片 / 音乐 / 视频预览、文本与十六进制编辑，以及默认 UI / OUI / JSON UI 三套界面风格。
 
-> 当前版本：v2.0.44  
-> 最近更新：修复 DEX 编辑器在切换「字符串 / 信息」分页时偶发数组越界闪退，并同步加固 ARSC 编辑器。  
+> 当前版本：v2.0.45  
+> 最近更新：修复打开较大 `classes.dex` 时 DEX 编辑器闪退：解析字符串不再按整个 DEX 剩余长度成倍申请内存，避免 OOM 后写入空指针；同时补齐解析阶段的分配失败检查。  
 > 支持系统：iOS 14.0 及以上，arm64  
 > Bundle ID：`com.example.filelab`
+
+## 下载
+
+前往 [Releases](https://github.com/ggdgtfghh/FileWorkshop/releases/latest) 下载最新版：
+
+- `FileLab_*_IPA.zip`：未签名 IPA 安装包，解压后得到 `文件工坊_*.ipa`，需使用自己的 Apple ID 或其他签名工具重新签名后安装。
+- `FileWorkshop_*_Source.zip`：完整源码压缩包（含源码、构建脚本、资源、界面截图与第三方依赖说明）。
 
 ## 功能特性
 
