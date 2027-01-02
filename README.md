@@ -13,7 +13,7 @@
 
 前往 [Releases](https://github.com/ggdgtfghh/FileWorkshop/releases/latest) 下载最新版：
 
-- `FileLab_*_IPA.zip`：未签名 IPA 安装包，解压后得到 `文件工坊_*.ipa`，需使用自己的 Apple ID 或其他签名工具重新签名后安装。
+- `FileLab_*.ipa`：未签名 IPA 安装包，需使用自己的 Apple ID 或其他签名工具重新签名后安装。
 - `FileWorkshop_*_Source.zip`：完整源码压缩包（含源码、构建脚本、资源、界面截图与第三方依赖说明）。
 
 ## 功能特性
