@@ -53,6 +53,9 @@ typedef char *(*FWAxmlHintFn)(void *ctx, const FWAxmlElement *el, const FWAxmlAt
    Comments are ignored by fw_axml_apply_text, so they are safe to keep or delete. */
 char *fw_axml_to_text_annotated(const FWAxmlDoc *doc, FWAxmlHintFn hintFn, void *ctx);
 /* Apply edits from text back to binary XML; only attribute values may change. */
+typedef struct { int element, attr; const char *value; } FWAxmlEdit;
+char *fw_axml_value(const FWAxmlDoc *doc, int element, int attr);
+int fw_axml_apply_edits(const FWAxmlDoc *doc, const FWAxmlEdit *edits, int count, uint8_t **outData, size_t *outLen, char *err, size_t errsz);
 int fw_axml_apply_text(const FWAxmlDoc *doc, const char *newText, uint8_t **outData, size_t *outLen, char *err, size_t errsz);
 /* Return android:icon resource id from AndroidManifest.xml, or 0. */
 uint32_t fw_axml_manifest_icon(const uint8_t *buf, size_t len);

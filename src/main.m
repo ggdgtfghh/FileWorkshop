@@ -1,3 +1,4 @@
+#import <PhotosUI/PhotosUI.h>
 #import <QuickLook/QuickLook.h>
 #include <sys/xattr.h>
 #import <UIKit/UIKit.h>
@@ -18,6 +19,26 @@
 #import "fw_apksign.h"
 #import "fw_axml.h"
 #import "fw_crypto.h"
+
+/* initForOpeningContentTypes:asCopy: 会把选中的文件复制到 App 临时目录（临时副本用完可删）；
+   这里只清理确实位于 NSTemporaryDirectory() 下的那份副本，避免误删用户原文件 */
+static void FWDiscardImportCopy(NSURL *u) {
+    NSString *p = u.path; if (!p.length) return;
+    NSString *tmp = NSTemporaryDirectory();
+    if ([p hasPrefix:tmp]) [[NSFileManager defaultManager] removeItemAtPath:p error:nil];
+}
+
+/* 在 iPad 上 UIDocumentPickerViewController 默认用 page sheet / 居中卡片呈现，位置侧边栏会被折叠隐藏，
+   导致选择器里只看得到右边内容区（还常常停在上次/默认目录），看不到左侧“最近项目 / iCloud 云盘 / 位置”。
+   统一改为全屏呈现，界面与系统“文件” App 一致，侧边栏完整显示。 */
+static void FWPresentDocumentPicker(UIViewController *from, UIDocumentPickerViewController *dp) {
+    if (!from || !dp) return;
+    dp.modalPresentationStyle = UIModalPresentationFullScreen;
+    UIViewController *top = from;
+    while (top.presentedViewController && !top.presentedViewController.isBeingDismissed) top = top.presentedViewController;
+    if (top.isBeingDismissed || !top.view.window) top = from;
+    [top presentViewController:dp animated:YES completion:nil];
+}
 
 static UIColor *FWColor(uint32_t hex, CGFloat a) {
     return [UIColor colorWithRed:((hex >> 16) & 255) / 255.0
@@ -2066,9 +2087,9 @@ static NSString *FWMediaTimeString(double sec) {
     if (self.searchField.text.length || self.searchText.length) { self.searchField.text = @""; self.searchText = @""; }
 }
 - (void)importFiles {
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
-    [self presentViewController:dp animated:YES completion:nil];
+    FWPresentDocumentPicker(self, dp);
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -2086,6 +2107,7 @@ static NSString *FWMediaTimeString(double sec) {
         if ([fm copyItemAtPath:u.path toPath:dest error:&err]) { ok++; if (isDir) folderCount++; }
         else lastErr = err.localizedDescription ?: @"复制失败";
         [u stopAccessingSecurityScopedResource];
+        FWDiscardImportCopy(u);
     }
     if (ok > 0) [self resetFilterForNewItem];
     [self reloadData];
@@ -2179,6 +2201,8 @@ static NSString *FWMediaTimeString(double sec) {
 - (void)showTools;
 - (void)showSettings;
 @end
+
+#include "fw_appedit.inc"
 
 @implementation FWRootViewController (Private)
 
@@ -3007,7 +3031,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
                 BOOL inAPK = (self.entryName.length > 0);
                 [FWHud toast:inAPK ? @"ARSC 已写回 APK" : @"ARSC 已保存"];
                 [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
-                [self showMessage:(inAPK ? @"resources.arsc 已写回 APK。\n原 APK 签名已失效，请退出后点「签名 APK」重新签名。" : @"resources.arsc 已写回并保存成功。")
+                [self showMessage:(inAPK ? @"resources.arsc 已写回 APK。\n原 APK 签名已失效，请退出后点「功能」里的「签名 APK」重新签名。" : @"resources.arsc 已写回并保存成功。")
                              title:@"保存成功"];
             } else [self showMessage:errMsg title:@"保存失败"];
         });
@@ -3261,7 +3285,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
                 self.dirty = NO;
                 [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
                 NSString *msg = entryName.length
-                    ? @"DEX 已写回 APK（SHA-1 与 Adler-32 校验和已更新）。\n原 APK 签名已失效，请退出后点「签名」重新签名。"
+                    ? @"DEX 已写回 APK（SHA-1 与 Adler-32 校验和已更新）。\n原 APK 签名已失效，请退出后点「功能」里的「签名 APK」重新签名。"
                     : @"DEX 已保存（SHA-1 与 Adler-32 校验和已更新）。";
                 UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"保存成功" message:msg preferredStyle:UIAlertControllerStyleAlert];
                 __weak typeof(self) ws = self;
@@ -3432,7 +3456,7 @@ static NSString *editStringForEntry(FWArscEntry *e) {
                 self.dirty = NO;
                 [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
                 NSString *msg = entryName.length
-                    ? @"XML 已写回 APK（字符串池已重建）。\n原 APK 签名已失效，请退出后点「签名」重新签名。"
+                    ? @"XML 已写回 APK（字符串池已重建）。\n原 APK 签名已失效，请退出后点「功能」里的「签名 APK」重新签名。"
                     : @"XML 已保存（字符串池已重建）。";
                 [self showResultTitle:@"保存成功" message:msg dismiss:YES];
             } else {
@@ -4826,12 +4850,8 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"关闭" style:UIBarButtonItemStylePlain target:self action:@selector(closeTapped)];
     }
     UIBarButtonItem *plusItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(plusTapped)];
-    if (self.isIPA) {
-        self.navigationItem.rightBarButtonItems = @[plusItem];
-    } else {
-        UIBarButtonItem *signItem = [[UIBarButtonItem alloc] initWithTitle:@"签名" style:UIBarButtonItemStyleDone target:self action:@selector(signTapped)];
-        self.navigationItem.rightBarButtonItems = @[signItem, plusItem];
-    }
+    UIBarButtonItem *funcItem = [[UIBarButtonItem alloc] initWithTitle:@"功能" style:UIBarButtonItemStyleDone target:self action:@selector(funcTapped:)];
+    self.navigationItem.rightBarButtonItems = @[funcItem, plusItem];
     FWApplyNavAppearance(self.navigationController);
 
     self.crumbLabel = [UILabel new];
@@ -4883,6 +4903,19 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
     [self dismissViewControllerAnimated:YES completion:^{
         [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
     }];
+}
+- (void)funcTapped:(UIBarButtonItem *)sender {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"功能" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) ws = self;
+    [a addAction:[UIAlertAction actionWithTitle:@"通用编辑" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        FWAppEditVC *e = [[FWAppEditVC alloc] initWithStyle:UITableViewStyleInsetGrouped]; e.path = ws.apkPath;
+        e.onDone = ^{ [[NSNotificationCenter defaultCenter] postNotificationName:UIApplicationDidBecomeActiveNotification object:nil]; };
+        [ws presentViewController:[[UINavigationController alloc] initWithRootViewController:e] animated:YES completion:nil];
+    }]];
+    if (!self.isIPA) [a addAction:[UIAlertAction actionWithTitle:@"签名 APK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [ws signTapped]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.barButtonItem = sender;
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)signTapped {
     FWSignViewController *vc = [[FWSignViewController alloc] initWithAPKPath:self.apkPath];
@@ -5228,9 +5261,9 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
     [self presentViewController:ac animated:YES completion:nil];
 }
 - (void)importFiles {
-    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+    UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
     dp.delegate = self; dp.allowsMultipleSelection = YES;
-    [self presentViewController:dp animated:YES completion:nil];
+    FWPresentDocumentPicker(self, dp);
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if (!urls.count) return;
@@ -5252,6 +5285,7 @@ static int FWVirtualSkipCB(const char *name, void *ctx) {
         NSError *e = nil;
         BOOL copied = [fm copyItemAtPath:u.path toPath:tmp error:&e];
         [u stopAccessingSecurityScopedResource];
+        FWDiscardImportCopy(u);
         if (copied) [picked addObject:@{@"full":full, @"isDir":@(isDir), @"temp":tmp, @"name":name}];
     }
     if (!picked.count) {
@@ -5981,9 +6015,9 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 0) {
         self.pendingMode = indexPath.row;
-        UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+        UIDocumentPickerViewController *dp = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
         dp.delegate = self; dp.allowsMultipleSelection = NO;
-        [self presentViewController:dp animated:YES completion:nil];
+        FWPresentDocumentPicker(self, dp);
     } else if (indexPath.section == 2) {
         [self confirmClearTemp];
     }
@@ -6087,6 +6121,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
     NSError *err = nil;
     BOOL ok = [[NSFileManager defaultManager] copyItemAtPath:u.path toPath:dest error:&err];
     [u stopAccessingSecurityScopedResource];
+    FWDiscardImportCopy(u);
     if (!ok) { [FWHud toast:err.localizedDescription ?: @"导入失败"]; return nil; }
     return dest;
 }
@@ -6188,7 +6223,7 @@ static unsigned long long FWTempDirectorySize(NSString *dir, NSUInteger *fileCou
             c.textLabel.textColor = FWThemeAccentColor();
         }
     } else if (indexPath.section == 1) {
-        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.45"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
+        if (indexPath.row == 0) { c.textLabel.text = @"文件工坊"; NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"2.0.51"; c.detailTextLabel.text = [NSString stringWithFormat:@"版本 %@", ver]; }
         else if (indexPath.row == 1) { c.textLabel.text = @"Bundle ID"; c.detailTextLabel.text = [[NSBundle mainBundle] bundleIdentifier] ?: @"com.example.filelab"; }
         else if (indexPath.row == 2) { c.textLabel.text = @"运行环境"; c.detailTextLabel.text = [NSString stringWithFormat:@"iOS %@ · %@", UIDevice.currentDevice.systemVersion, UIDevice.currentDevice.model]; }
         else {

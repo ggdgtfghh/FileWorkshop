@@ -525,10 +525,7 @@ static int build_pool(const FWAxmlDoc *doc, char **strings, uint32_t count, uint
     *outPool=pool; *outLen=poolLen; return 0;
 }
 
-int fw_axml_apply_text(const FWAxmlDoc *doc, const char *newText, uint8_t **outData, size_t *outLen, char *err, size_t errsz){
-    if(!doc || !newText || !doc->data || doc->poolOff+doc->poolSize>doc->len){ seterr(err,errsz,"AXML 文档无效"); return -1; }
-    FWAxmlPNode *pnodes=NULL; int pcount=0;
-    if(parse_xml_text(newText,&pnodes,&pcount,err,errsz)!=0) return -1;
+static int apply_nodes(const FWAxmlDoc *doc, FWAxmlPNode *pnodes, int pcount, uint8_t **outData, size_t *outLen, char *err, size_t errsz){
     if(pcount!=doc->elementCount){
         pnodes_free(pnodes,pcount);
         seterr(err,errsz,"节点数量不一致（原有 %d 个节点，现在 %d 个）：这里只能修改属性值，不能增删节点",doc->elementCount,pcount);
@@ -567,6 +564,10 @@ int fw_axml_apply_text(const FWAxmlDoc *doc, const char *newText, uint8_t **outD
                 }
                 case 0x01: {
                     const char *s=nv; while(is_ws(*s)) s++;
+                    if(*s!='@' && (*s<'0'||*s>'9')){   /* 引用改成直接文字 */
+                        uint32_t idx=find_or_add_string(&strings,&scount,&cap,nv);
+                        wr32(base+a->attrOff+8,idx); base[a->attrOff+15]=0x03; wr32(base+a->attrOff+16,idx); continue;
+                    }
                     if(*s=='@') s++;
                     if(*s=='+') ok=0;
                     else { unsigned long long v=strtoull(s,&end,0); if(!end || *end || (end==s)) ok=0; else newData=(uint32_t)v; }
@@ -636,6 +637,23 @@ int fw_axml_apply_text(const FWAxmlDoc *doc, const char *newText, uint8_t **outD
     pnodes_free(pnodes,pcount);
     if(rc!=0) return -1;
     *outData=out; *outLen=outSize; return 0;
+}
+
+int fw_axml_apply_text(const FWAxmlDoc *doc, const char *newText, uint8_t **outData, size_t *outLen, char *err, size_t errsz){
+    if(!doc || !newText || !doc->data || doc->poolOff+doc->poolSize>doc->len){ seterr(err,errsz,"AXML 文档无效"); return -1; }
+    FWAxmlPNode *pnodes=NULL; int pcount=0;
+    if(parse_xml_text(newText,&pnodes,&pcount,err,errsz)!=0) return -1;
+    return apply_nodes(doc,pnodes,pcount,outData,outLen,err,errsz);
+}
+char *fw_axml_value(const FWAxmlDoc *doc, int element, int attr){ return attr_value_string(doc,&doc->elements[element].attrs[attr]); }
+/* 按下标改属性值，不经过文本解析 */
+int fw_axml_apply_edits(const FWAxmlDoc *doc, const FWAxmlEdit *edits, int count, uint8_t **outData, size_t *outLen, char *err, size_t errsz){
+    int n=doc->elementCount; FWAxmlPNode *p=(FWAxmlPNode*)calloc(n,sizeof(*p));
+    for(int i=0;i<n;i++){ const FWAxmlElement *e=&doc->elements[i]; p[i].tag=strdup(e->tag); p[i].attrCount=e->attrCount;
+        p[i].attrNames=(char**)calloc(e->attrCount+1,sizeof(char*)); p[i].attrVals=(char**)calloc(e->attrCount+1,sizeof(char*));
+        for(int k=0;k<e->attrCount;k++){ p[i].attrNames[k]=strdup(e->attrs[k].name); p[i].attrVals[k]=attr_value_string(doc,&e->attrs[k]); } }
+    for(int i=0;i<count;i++){ char **v=&p[edits[i].element].attrVals[edits[i].attr]; free(*v); *v=strdup(edits[i].value); }
+    return apply_nodes(doc,p,n,outData,outLen,err,errsz);
 }
 
 /* ---------- manifest icon / references ---------- */

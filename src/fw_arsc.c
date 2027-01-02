@@ -189,12 +189,12 @@ int fw_arsc_parse(const uint8_t *buf, size_t len, FWArscDoc **outDoc, char *err,
     while(off+8<=total){
         uint16_t t=rd16(buf+off); uint32_t cs=rd32(buf+off+4);
         if(cs<8 || off+cs>total) break;
-        if(t==0x0200 && cs>=288){
+        if(t==0x0200 && cs>=284){
             const uint8_t *pkg=buf+off; uint32_t pkgId=rd32(pkg+8);
             uint32_t pkgH=rd16(pkg+2);
-            if(pkgH<288 || pkgH>cs){ off+=cs; continue; }
+            if(pkgH<284 || pkgH>cs || cs<284){ off+=cs; continue; }
             uint32_t typeStrOff=rd32(pkg+268), keyStrOff=rd32(pkg+276);
-            uint32_t typeIdOffset=rd32(pkg+284);
+            uint32_t typeIdOffset=(pkgH>=288) ? rd32(pkg+284) : 0; /* 旧版资源表（Android 5.0 前）包头只有 284 字节，没有 typeIdOffset */
             PoolStrings tps={0}, kps={0};
             int tok = (typeStrOff && typeStrOff<cs) ? parse_pool_at(buf,len,off+typeStrOff,&tps) : -1;
             int kok = (keyStrOff && keyStrOff<cs) ? parse_pool_at(buf,len,off+keyStrOff,&kps) : -1;
